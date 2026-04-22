@@ -408,8 +408,8 @@
             if (!stick) return;
             
             // D-Pad overrides or combines with stick
-            let finalX = dpadState[controller].x !== 0 ? dpadState[controller].x : stickState[controller].x;
-            let finalY = dpadState[controller].y !== 0 ? dpadState[controller].y : stickState[controller].y;
+            let finalX = dpadState[controller].x || stickState[controller].x || 0;
+            let finalY = dpadState[controller].y || stickState[controller].y || 0;
             
             // Container is 60px, stick is 28px. Max movement radius = (60-28)/2 = 16px
             const moveX = finalX * 16;
