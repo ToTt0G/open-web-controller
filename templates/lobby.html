@@ -24,25 +24,51 @@
             font-size: clamp(2rem, 5vw, 4rem);
             font-weight: 900;
             letter-spacing: 0.1em;
-            margin-bottom: 10px;
+            margin-bottom: 5px;
             background: linear-gradient(135deg, var(--neon-blue), var(--neon-green));
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
         }
 
-        .lobby-subtitle {
-            font-size: 1rem;
+        .connection-counter {
+            background: var(--bg-panel);
+            border: 1px solid rgba(0, 255, 157, 0.2);
+            border-radius: 100px;
+            padding: 10px 30px;
+            display: inline-flex;
+            align-items: center;
+            gap: 15px;
+            backdrop-filter: blur(10px);
+            margin-bottom: 40px;
+        }
+
+        .counter-icon {
+            width: 24px;
+            height: 24px;
+            color: var(--neon-green);
+            filter: drop-shadow(0 0 10px var(--neon-green));
+        }
+
+        .counter-value {
+            font-size: 1.5rem;
+            font-weight: 900;
+            color: var(--neon-green);
+            min-width: 30px;
+        }
+
+        .counter-label {
+            font-size: 0.8rem;
             color: var(--text-muted);
-            letter-spacing: 0.2em;
-            margin-bottom: 50px;
+            letter-spacing: 0.1em;
+            text-align: left;
         }
 
         .qr-grid {
             display: flex;
-            gap: 60px;
-            flex-wrap: wrap;
+            gap: 40px;
             justify-content: center;
+            flex-wrap: wrap;
             margin-bottom: 50px;
         }
 
@@ -51,8 +77,12 @@
             border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 24px;
             padding: 30px;
+            width: 280px;
             backdrop-filter: blur(10px);
             transition: transform 0.3s, box-shadow 0.3s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
         }
 
         .qr-card:hover {
@@ -74,6 +104,7 @@
             letter-spacing: 0.1em;
             margin: 0 0 8px 0;
             color: var(--text-primary);
+            text-transform: uppercase;
         }
 
         .qr-card.primary h3 {
@@ -102,37 +133,6 @@
             letter-spacing: 0.05em;
         }
 
-        .connection-counter {
-            background: var(--bg-panel);
-            border: 1px solid rgba(0, 255, 157, 0.2);
-            border-radius: 100px;
-            padding: 20px 50px;
-            display: flex;
-            align-items: center;
-            gap: 15px;
-            backdrop-filter: blur(10px);
-        }
-
-        .counter-icon {
-            width: 32px;
-            height: 32px;
-            color: var(--neon-green);
-            filter: drop-shadow(0 0 10px var(--neon-green));
-        }
-
-        .counter-value {
-            font-size: 2.5rem;
-            font-weight: 900;
-            color: var(--neon-green);
-            min-width: 60px;
-        }
-
-        .counter-label {
-            font-size: 0.9rem;
-            color: var(--text-muted);
-            letter-spacing: 0.1em;
-        }
-
         .optional-badge {
             display: inline-block;
             background: rgba(255, 255, 255, 0.1);
@@ -158,6 +158,143 @@
             font-size: 0.75rem;
             margin-top: 10px;
         }
+
+        /* Player Grid */
+        .player-grid {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            flex-wrap: wrap;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .player-slot {
+            background: rgba(0, 0, 0, 0.4);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 30px;
+            padding: 15px 25px;
+            width: 260px;
+            display: flex;
+            flex-direction: row;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s;
+            opacity: 0.5;
+            position: relative;
+        }
+
+        .player-slot.active {
+            opacity: 1;
+            border-color: rgba(0, 243, 255, 0.5);
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.1);
+            background: var(--bg-panel);
+        }
+
+        .slot-info {
+            position: absolute;
+            top: -25px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            pointer-events: none;
+        }
+
+        .slot-header {
+            font-weight: 900;
+            font-size: 0.8rem;
+            letter-spacing: 0.1em;
+            color: var(--text-primary);
+        }
+
+        .slot-status {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            letter-spacing: 0.1em;
+            font-weight: 700;
+            background: var(--bg-body);
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+
+        .player-slot.active .slot-status {
+            color: var(--neon-green);
+        }
+
+        .slot-controls {
+            display: flex;
+            width: 100%;
+            justify-content: space-between;
+            align-items: center;
+            opacity: 0.3;
+            transition: opacity 0.3s;
+        }
+
+        .player-slot.active .slot-controls {
+            opacity: 1;
+        }
+
+        .visual-stick-container {
+            width: 60px;
+            height: 60px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 50%;
+            position: relative;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .visual-stick {
+            width: 28px;
+            height: 28px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 5px 10px rgba(0,0,0,0.5);
+            transition: transform 0.05s ease-out;
+        }
+
+        .visual-buttons {
+            position: relative;
+            width: 70px;
+            height: 70px;
+        }
+
+        .vbtn {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+            position: absolute;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.6rem;
+            font-weight: 900;
+            color: rgba(255, 255, 255, 0.5);
+            transition: all 0.1s;
+            user-select: none;
+        }
+
+        .vbtn-y { top: 0; left: 24px; }
+        .vbtn-x { top: 24px; left: 0; }
+        .vbtn-b { top: 24px; left: 48px; }
+        .vbtn-a { top: 48px; left: 24px; }
+
+        .vbtn.pressed {
+            transform: scale(0.9);
+            color: #fff;
+        }
+        
+        .vbtn-y.pressed { background: #ffd700; box-shadow: 0 0 15px #ffd700; border: 1px solid rgba(255,215,0,0.5); }
+        .vbtn-x.pressed { background: #00f3ff; box-shadow: 0 0 15px #00f3ff; border: 1px solid rgba(0,243,255,0.5); }
+        .vbtn-b.pressed { background: #ff003c; box-shadow: 0 0 15px #ff003c; border: 1px solid rgba(255,0,60,0.5); }
+        .vbtn-a.pressed { background: #00ff9d; box-shadow: 0 0 15px #00ff9d; border: 1px solid rgba(0,255,157,0.5); }
     </style>
 </head>
 
@@ -167,7 +304,18 @@
 
     <div class="lobby-container">
         <h1 class="lobby-title">🎮 OPEN CONTROLLER</h1>
-        <p class="lobby-subtitle">SCAN TO JOIN</p>
+
+        <!-- Connection Counter -->
+        <div class="connection-counter">
+            <svg class="counter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+            <span class="counter-value" id="client-count">{{ client_count }}</span>
+            <span class="counter-label">PLAYERS<br>CONNECTED</span>
+        </div>
 
         <div class="qr-grid">
             <!-- Join QR -->
@@ -192,16 +340,27 @@
             </div>
         </div>
 
-        <!-- Connection Counter -->
-        <div class="connection-counter">
-            <svg class="counter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-            </svg>
-            <span class="counter-value" id="client-count">{{ client_count }}</span>
-            <span class="counter-label">CONTROLLERS<br>CONNECTED</span>
+        <div class="player-grid">
+            <!-- Generate 4 player slots -->
+            {% for i in range(1, 5) %}
+            <div class="player-slot" id="slot-{{ i }}">
+                <div class="slot-info">
+                    <div class="slot-header">PLAYER {{ i }}</div>
+                    <div class="slot-status">WAITING...</div>
+                </div>
+                <div class="slot-controls">
+                    <div class="visual-stick-container">
+                        <div class="visual-stick" id="stick-{{ i }}"></div>
+                    </div>
+                    <div class="visual-buttons">
+                        <div class="vbtn vbtn-y" id="btn-{{ i }}-y">Y</div>
+                        <div class="vbtn vbtn-x" id="btn-{{ i }}-x">X</div>
+                        <div class="vbtn vbtn-b" id="btn-{{ i }}-b">B</div>
+                        <div class="vbtn vbtn-a" id="btn-{{ i }}-a">A</div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
         </div>
     </div>
 
@@ -209,10 +368,84 @@
     <script>
         const socket = io();
 
+        // Join lobby room to receive controller_input events
+        socket.emit('join_lobby');
+
+        // State for combining dpad and stick visually
+        const dpadState = { 1: {x:0, y:0}, 2: {x:0, y:0}, 3: {x:0, y:0}, 4: {x:0, y:0} };
+        const stickState = { 1: {x:0, y:0}, 2: {x:0, y:0}, 3: {x:0, y:0}, 4: {x:0, y:0} };
+
         socket.on('client_count', (count) => {
             document.getElementById('client-count').textContent = count;
         });
+
+        socket.on('controller_status', (status) => {
+            for (let i = 1; i <= 4; i++) {
+                const slot = document.getElementById(`slot-${i}`);
+                if (!slot) continue;
+                const statusText = slot.querySelector('.slot-status');
+                
+                if (status[i] > 0) {
+                    slot.classList.add('active');
+                    statusText.textContent = 'CONNECTED';
+                } else {
+                    slot.classList.remove('active');
+                    statusText.textContent = 'WAITING...';
+                    // Reset inputs
+                    dpadState[i] = {x:0, y:0};
+                    stickState[i] = {x:0, y:0};
+                    updateStickVisual(i);
+                    ['a', 'b', 'x', 'y'].forEach(b => {
+                        const btn = document.getElementById(`btn-${i}-${b}`);
+                        if (btn) btn.classList.remove('pressed');
+                    });
+                }
+            }
+        });
+
+        function updateStickVisual(controller) {
+            const stick = document.getElementById(`stick-${controller}`);
+            if (!stick) return;
+            
+            // D-Pad overrides or combines with stick
+            let finalX = dpadState[controller].x !== 0 ? dpadState[controller].x : stickState[controller].x;
+            let finalY = dpadState[controller].y !== 0 ? dpadState[controller].y : stickState[controller].y;
+            
+            // Container is 60px, stick is 28px. Max movement radius = (60-28)/2 = 16px
+            const moveX = finalX * 16;
+            const moveY = finalY * -16; // invert Y for screen coords
+            
+            stick.style.transform = `translate(calc(-50% + ${moveX}px), calc(-50% + ${moveY}px))`;
+        }
+
+        socket.on('controller_input', (payload) => {
+            const { controller, input } = payload;
+            
+            if (input.type === 'button') {
+                const btnId = `btn-${controller}-${input.button}`;
+                const btnEl = document.getElementById(btnId);
+                if (btnEl) {
+                    if (input.pressed) {
+                        btnEl.classList.add('pressed');
+                    } else {
+                        btnEl.classList.remove('pressed');
+                    }
+                }
+                
+                // Handle dpad presses by updating visual stick
+                if (['up', 'down', 'left', 'right'].includes(input.button)) {
+                    if (input.button === 'left') dpadState[controller].x = input.pressed ? -1 : 0;
+                    if (input.button === 'right') dpadState[controller].x = input.pressed ? 1 : 0;
+                    if (input.button === 'up') dpadState[controller].y = input.pressed ? 1 : 0;
+                    if (input.button === 'down') dpadState[controller].y = input.pressed ? -1 : 0;
+                    updateStickVisual(controller);
+                }
+            } else if (input.type === 'stick') {
+                stickState[controller].x = input.x;
+                stickState[controller].y = input.y;
+                updateStickVisual(controller);
+            }
+        });
     </script>
 </body>
-
 </html>

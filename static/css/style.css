@@ -13,7 +13,7 @@
 
     /* UI Sizes */
     --dpad-size: clamp(140px, 28vmin, 240px);
-    --btn-size: clamp(50px, 11vmin, 85px);
+    --btn-size: clamp(60px, 13vmin, 90px);
     --stick-size: clamp(100px, 20vmin, 160px);
 
     /* Safe Area for notched phones */
@@ -319,6 +319,14 @@ body {
     transform: scale(0.92);
 }
 
+/* Expanded touch target */
+.dpad-btn::after {
+    content: '';
+    position: absolute;
+    inset: -25px;
+    border-radius: 50%;
+}
+
 .dpad-btn svg {
     width: 24px;
     height: 24px;
@@ -381,6 +389,14 @@ body {
 .action-btn.active {
     transform: scale(0.92);
     filter: brightness(1.2);
+}
+
+/* Expanded touch target */
+.action-btn::after {
+    content: '';
+    position: absolute;
+    inset: -25px;
+    border-radius: 50%;
 }
 
 /* Specific Colors */

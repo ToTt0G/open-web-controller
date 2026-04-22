@@ -7,7 +7,7 @@ and translates button presses to virtual gamepad inputs.
 
 from flask import Flask, render_template, jsonify, send_from_directory, request, send_file
 from io import BytesIO
-from flask_socketio import SocketIO
+from flask_socketio import SocketIO, join_room
 import vgamepad as vg
 import os
 import ssl
@@ -385,6 +385,12 @@ def setup_ca():
 # Socket.IO Event Handlers
 # ============================================
 
+@socketio.on('join_lobby')
+def handle_join_lobby():
+    """Add the client to the lobby room to receive input updates."""
+    join_room('lobby')
+    broadcast_controller_status()
+
 def broadcast_controller_status():
     """Broadcast which controllers are currently in use."""
     status = {
@@ -545,6 +551,12 @@ def handle_input(data):
         gp.left_joystick(x_value=stick_x, y_value=stick_y)
     
     gp.update()
+    
+    # Broadcast the input to the lobby
+    socketio.emit('controller_input', {
+        'controller': controller_num,
+        'input': data
+    }, to='lobby')
 
 
 # ============================================
