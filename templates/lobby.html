@@ -366,7 +366,7 @@
 
     <script src="https://cdn.socket.io/4.0.0/socket.io.min.js"></script>
     <script>
-        const socket = io();
+        const socket = io({ query: "type=lobby" });
 
         // Join lobby room to receive controller_input events
         socket.emit('join_lobby');
@@ -413,7 +413,7 @@
             
             // Container is 60px, stick is 28px. Max movement radius = (60-28)/2 = 16px
             const moveX = finalX * 16;
-            const moveY = finalY * -16; // invert Y for screen coords
+            const moveY = finalY * 16; // Direct screen coords
             
             stick.style.transform = `translate(calc(-50% + ${moveX}px), calc(-50% + ${moveY}px))`;
         }
@@ -436,8 +436,8 @@
                 if (['up', 'down', 'left', 'right'].includes(input.button)) {
                     if (input.button === 'left') dpadState[controller].x = input.pressed ? -1 : 0;
                     if (input.button === 'right') dpadState[controller].x = input.pressed ? 1 : 0;
-                    if (input.button === 'up') dpadState[controller].y = input.pressed ? 1 : 0;
-                    if (input.button === 'down') dpadState[controller].y = input.pressed ? -1 : 0;
+                    if (input.button === 'up') dpadState[controller].y = input.pressed ? -1 : 0;
+                    if (input.button === 'down') dpadState[controller].y = input.pressed ? 1 : 0;
                     updateStickVisual(controller);
                 }
             } else if (input.type === 'stick') {

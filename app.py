@@ -412,6 +412,9 @@ def get_next_available_controller():
 @socketio.on('connect')
 def handle_connect():
     """Track client connections and auto-assign to next available controller."""
+    if request.args.get('type') == 'lobby':
+        return  # Accept connection but don't assign a controller or count as player
+
     sid = request.sid
     connected_clients.add(sid)
     socketio.emit('client_count', len(connected_clients))
@@ -441,10 +444,14 @@ def handle_connect():
 @socketio.on('disconnect')
 def handle_disconnect():
     """Track client disconnections and cleanup controller assignments."""
-    connected_clients.discard(request.sid)
+    sid = request.sid
+    if sid not in connected_clients:
+        return  # Was a lobby connection, no cleanup needed
+
+    connected_clients.discard(sid)
     
     # Get the controller this client was using
-    old_controller = client_assignments.pop(request.sid, None)
+    old_controller = client_assignments.pop(sid, None)
     
     # Cleanup unused controller if no other clients are using it
     if old_controller is not None:
