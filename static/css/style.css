@@ -453,6 +453,20 @@ body {
     box-shadow: 0 0 20px var(--neon-green);
 }
 
+/* --- Massive Outward Touch Targets --- */
+#btn-up::after, #btn-y::after {
+    inset: -200px -25px -5px -25px; /* Huge top expansion */
+}
+#btn-down::after, #btn-a::after {
+    inset: -5px -25px -200px -25px; /* Huge bottom expansion */
+}
+#btn-left::after, #btn-x::after {
+    inset: -25px -5px -25px -200px; /* Huge left expansion */
+}
+#btn-right::after, #btn-b::after {
+    inset: -25px -200px -25px -5px; /* Huge right expansion */
+}
+
 
 /* --- SYSTEM BUTTONS --- */
 
