@@ -455,16 +455,16 @@ body {
 
 /* --- Massive Outward Touch Targets --- */
 #btn-up::after, #btn-y::after {
-    inset: -200px -25px -5px -25px; /* Huge top expansion */
+    inset: -200px -75px -75px -75px; /* Huge top expansion, 75px inner to close gap completely */
 }
 #btn-down::after, #btn-a::after {
-    inset: -5px -25px -200px -25px; /* Huge bottom expansion */
+    inset: -75px -75px -200px -75px; /* Huge bottom expansion, 75px inner to close gap completely */
 }
 #btn-left::after, #btn-x::after {
-    inset: -25px -5px -25px -200px; /* Huge left expansion */
+    inset: -75px -75px -75px -200px; /* Huge left expansion, 75px inner to close gap completely */
 }
 #btn-right::after, #btn-b::after {
-    inset: -25px -200px -25px -5px; /* Huge right expansion */
+    inset: -75px -200px -75px -75px; /* Huge right expansion, 75px inner to close gap completely */
 }
 
 
