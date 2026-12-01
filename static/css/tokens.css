@@ -1,0 +1,387 @@
+/* Open Web Controller — shared design tokens and primitives.
+   Source of truth: docs/brand.md. Loaded by every page before its own stylesheet. */
+
+@font-face {
+    font-family: "Unbounded";
+    src: url("/static/vendor/fonts/unbounded-latin.woff2") format("woff2");
+    font-weight: 500 800;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Figtree";
+    src: url("/static/vendor/fonts/figtree-latin.woff2") format("woff2");
+    font-weight: 400 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "JetBrains Mono";
+    src: url("/static/vendor/fonts/jetbrains-mono-latin.woff2") format("woff2");
+    font-weight: 500 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+:root {
+    /* Brand */
+    --ink-950: #07090D;
+    --ink-900: #0D1017;
+    --ink-800: #151A24;
+    --ink-700: #1E2533;
+    --ink-600: #2B3446;
+    --fog-400: #8A94A8;
+    --fog-200: #C9D1E0;
+    --snow: #F4F6FB;
+    --volt: #D4FF3A;
+    --volt-ink: #1A2000;
+
+    /* Players */
+    --p1: #3B8BFF;
+    --p2: #FF4D8D;
+    --p3: #1FD6B4;
+    --p4: #FF9A2E;
+
+    /* Face buttons */
+    --face-a: #5BE37D;
+    --face-b: #FF5A5F;
+    --face-x: #4DA3FF;
+    --face-y: #FFD23F;
+
+    /* Status */
+    --ok: #3DDC84;
+    --warn: #FFB020;
+    --bad: #FF5A5F;
+    --warn-text: var(--warn);
+
+    /* Semantic (dark theme) */
+    --bg: var(--ink-900);
+    --bg-deep: var(--ink-950);
+    --surface: var(--ink-800);
+    --raised: var(--ink-700);
+    --line: var(--ink-600);
+    --line-soft: rgba(255, 255, 255, .06);
+    --text: var(--snow);
+    --text-2: var(--fog-200);
+    --muted: var(--fog-400);
+    --accent: var(--volt);
+    --accent-ink: var(--volt-ink);
+    --accent-text: var(--volt);
+    --cap-hi: #252D3D;
+    --cap-lo: #171C27;
+    --cap-edge: rgba(255, 255, 255, .09);
+    --cap-shadow: 0 1px 0 rgba(0, 0, 0, .5), 0 8px 18px rgba(0, 0, 0, .42);
+    --scrim: rgba(4, 6, 10, .72);
+    --me: var(--fog-400);
+
+    /* Type */
+    --font-display: "Unbounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-text: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-data: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+    /* Spacing scale */
+    --s1: 4px;
+    --s2: 8px;
+    --s3: 12px;
+    --s4: 16px;
+    --s5: 24px;
+    --s6: 32px;
+    --s7: 48px;
+    --s8: 64px;
+
+    /* Shape */
+    --r-sm: 10px;
+    --r-md: 14px;
+    --r-lg: 22px;
+    --r-full: 999px;
+
+    /* Motion */
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    --spring: cubic-bezier(.2, .9, .3, 1.3);
+    --t-press: 70ms;
+    --t-release: 180ms;
+    --t-ui: 200ms;
+    --t-sheet: 300ms;
+
+    color-scheme: dark;
+}
+
+:root[data-theme="oled"] {
+    --bg: #000000;
+    --bg-deep: #000000;
+    --surface: #0A0C10;
+    --raised: #12151C;
+    --line: #232A38;
+    --cap-hi: #1A202C;
+    --cap-lo: #0C0F15;
+}
+
+:root[data-theme="light"] {
+    --bg: #EEF0F4;
+    --bg-deep: #E2E5EB;
+    --surface: #FFFFFF;
+    --raised: #F6F7FA;
+    --line: #D5DAE3;
+    --line-soft: rgba(16, 19, 26, .07);
+    --text: #10131A;
+    --text-2: #2C3442;
+    --muted: #5E6878;
+    --accent-text: #4B6B00;
+    --cap-hi: #FFFFFF;
+    --cap-lo: #F1F3F7;
+    --cap-edge: rgba(255, 255, 255, .9);
+    --cap-shadow: 0 1px 0 rgba(16, 19, 26, .1), 0 8px 18px rgba(16, 19, 26, .13);
+    --scrim: rgba(226, 229, 235, .78);
+    --warn-text: #8F5E00;
+    --face-a: #1E9E46;
+    --face-b: #DC3138;
+    --face-x: #1D6FD8;
+    --face-y: #B98300;
+    color-scheme: light;
+}
+
+:root[data-player="1"] { --me: var(--p1); }
+:root[data-player="2"] { --me: var(--p2); }
+:root[data-player="3"] { --me: var(--p3); }
+:root[data-player="4"] { --me: var(--p4); }
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-text);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+select {
+    font: inherit;
+    color: inherit;
+}
+
+button {
+    border: 0;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+a {
+    color: inherit;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+:focus {
+    outline: none;
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 3px;
+    border-radius: var(--r-sm);
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* ---------- Quadrant ring (the mark) ---------- */
+
+.ring {
+    display: block;
+    width: 1.5em;
+    height: 1.5em;
+    flex: none;
+}
+
+.ring .q {
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 3.4;
+    stroke-linecap: round;
+    transition: stroke var(--t-ui) var(--ease);
+}
+
+.ring.is-logo .q1 { stroke: var(--p1); }
+.ring.is-logo .q2 { stroke: var(--p2); }
+.ring.is-logo .q3 { stroke: var(--p3); }
+.ring.is-logo .q4 { stroke: var(--p4); }
+.ring .core { fill: var(--volt); }
+
+:root[data-player="1"] .ring.is-me .q1,
+:root[data-player="2"] .ring.is-me .q2,
+:root[data-player="3"] .ring.is-me .q3,
+:root[data-player="4"] .ring.is-me .q4 {
+    stroke: var(--me);
+}
+
+/* ---------- Wordmark ---------- */
+
+.wordmark {
+    display: inline-flex;
+    align-items: center;
+    gap: .55em;
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -.02em;
+    line-height: 1;
+    color: var(--text);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.wordmark .ring {
+    width: 1.5em;
+    height: 1.5em;
+}
+
+/* ---------- Small shared pieces ---------- */
+
+.eyebrow {
+    font-family: var(--font-text);
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    padding: 6px 12px;
+    border-radius: var(--r-full);
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.chip svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+}
+
+.chip.is-warn {
+    border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+    color: var(--warn-text);
+    background: color-mix(in srgb, var(--warn) 9%, var(--surface));
+}
+
+.dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex: none;
+}
+
+.dot.is-ok { background: var(--ok); }
+.dot.is-warn { background: var(--warn); animation: owc-blink 1s var(--ease) infinite alternate; }
+.dot.is-bad { background: var(--bad); }
+
+@keyframes owc-blink {
+    from { opacity: 1; }
+    to { opacity: .3; }
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--s2);
+    min-height: 48px;
+    padding: 0 var(--s5);
+    border-radius: var(--r-full);
+    border: 1px solid var(--line);
+    background: var(--raised);
+    color: var(--text);
+    font-weight: 700;
+    font-size: 15px;
+    text-decoration: none;
+    transition: transform var(--t-release) var(--spring), background var(--t-ui) var(--ease), border-color var(--t-ui) var(--ease);
+}
+
+.btn:active {
+    transform: scale(.96);
+    transition-duration: var(--t-press);
+}
+
+.btn svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+}
+
+.btn.is-primary {
+    background: var(--volt);
+    border-color: var(--volt);
+    color: var(--volt-ink);
+}
+
+.btn.is-quiet {
+    background: transparent;
+    border-color: transparent;
+    color: var(--muted);
+}
+
+kbd,
+.kbd {
+    display: inline-block;
+    min-width: 1.7em;
+    padding: 1px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    background: var(--raised);
+    font-family: var(--font-data);
+    font-size: .82em;
+    font-weight: 600;
+    text-align: center;
+    color: var(--text-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 120ms !important;
+        transition-timing-function: linear !important;
+    }
+}

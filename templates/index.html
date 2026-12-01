@@ -1,311 +1,397 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-left="stick" data-hand="right" data-click="doubletap">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport"
-        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>OpenController</title>
-
-    <!-- PWA Manifest -->
-    <link rel="manifest" href="/static/manifest.json">
-
-    <!-- iOS PWA Support -->
-    <link rel="apple-touch-icon" href="/static/images/apple-touch-icon.png">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="OController">
-
-    <!-- Android/Chrome -->
-    <meta name="theme-color" content="#050505">
-    <meta name="mobile-web-app-capable" content="yes">
-
-    <!-- SEO & Social -->
-    <meta name="description"
-        content="Turn your phone into a virtual Xbox controller. Play PC games with touch controls.">
-    <meta name="keywords" content="xbox controller, virtual gamepad, web controller, pc gaming, mobile controller">
-    <meta name="author" content="OpenController">
-
-    <!-- Open Graph -->
-    <meta property="og:title" content="OpenController - Virtual Xbox Gamepad">
-    <meta property="og:description" content="Turn your phone into a virtual Xbox controller for PC gaming.">
-    <meta property="og:type" content="website">
-    <meta property="og:image" content="/static/images/icon-512.png">
-
-    <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary">
-    <meta name="twitter:title" content="OpenController">
-    <meta name="twitter:description" content="Virtual Xbox controller for your phone">
-
-    <!-- General -->
-    <meta name="format-detection" content="telephone=no">
-    <link rel="icon" type="image/png" href="/static/images/icon-192.png">
-
-    <!-- Preload Critical Resources -->
-    <link rel="preload" href="/static/css/style.css" as="style">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap" as="style">
-
-    <!-- Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap" rel="stylesheet">
-
-    <!-- Styles -->
+    {% set page_title = 'Open Web Controller' %}
+    {% set page_desc = 'Your phone is the controller. Sticks, triggers and buttons for PC games, right in the browser.' %}
+    {% set lock_zoom = true %}
+    {% include '_head.html' %}
     <link rel="stylesheet" href="/static/css/style.css">
-
-    <!-- Socket.IO -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
-
-    <!-- Service Worker Registration -->
     <script>
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('/sw.js')
-                    .then(registration => {
-                        console.log('SW Registered!', registration.scope);
-
-                        // Check for updates
-                        registration.addEventListener('updatefound', () => {
-                            const newWorker = registration.installing;
-                            newWorker.addEventListener('statechange', () => {
-                                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                                    // New version available
-                                    showUpdateNotification();
-                                }
-                            });
-                        });
-                    })
-                    .catch(err => console.log('SW Failed', err));
-            });
-
-            // Reload page when new SW takes over
-            let refreshing = false;
-            navigator.serviceWorker.addEventListener('controllerchange', () => {
-                if (!refreshing) {
-                    refreshing = true;
-                    window.location.reload();
-                }
-            });
-        }
-
-        function showUpdateNotification() {
-            const banner = document.createElement('div');
-            banner.id = 'update-banner';
-            banner.innerHTML = `
-                <span>New version available!</span>
-                <button onclick="applyUpdate()">UPDATE</button>
-            `;
-            document.body.appendChild(banner);
-        }
-
-        function applyUpdate() {
-            navigator.serviceWorker.ready.then(registration => {
-                registration.waiting?.postMessage({ type: 'SKIP_WAITING' });
-            });
-        }
+        window.OWC_CONFIG = {
+            joinUrl: {{ (join_url | default('', true)) | tojson }},
+            fallbackUrl: {{ (fallback_url | default('', true)) | tojson }},
+            tlsMode: {{ (tls_mode | default('', true)) | tojson }}
+        };
     </script>
 </head>
 
 <body>
+    <div id="pad" class="pad" data-conn="connecting">
+        <div class="backdrop" aria-hidden="true"></div>
+        <div class="rumble-glow" id="rumble-glow" aria-hidden="true"></div>
 
-    <!-- Background Elements -->
-    <div class="bg-noise"></div>
-    <div class="bg-glow"></div>
+        <!-- Shoulders and status -->
+        <header class="topbar">
+            <button type="button" id="lt" class="cap shoulder trigger" data-trigger="left" aria-label="Left trigger">
+                <span class="trigger-fill" aria-hidden="true"></span>
+                <span class="legend">LT</span>
+            </button>
+            <button type="button" id="lb" class="cap shoulder bumper" data-key="lb" aria-label="Left bumper">
+                <span class="legend">LB</span>
+            </button>
 
-    <!-- Update Banner (injected by JS when update available) -->
-
-    <!-- Offline Indicator -->
-    <div id="offline-indicator" class="hidden">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
-            <path d="M1 1l22 22M9 9a3 3 0 013 3m5.64-5.36A9 9 0 003.93 7.93" stroke-linecap="round" />
-        </svg>
-        <span>OFFLINE</span>
-    </div>
-
-    <!-- UI Layer -->
-    <div id="ui-layer">
-        <!-- Header / Status Bar -->
-        <header id="status-bar">
-            <div id="connection-status" class="connecting">
-                <div class="status-icon">
-                    <svg viewBox="0 0 24 24" fill="none" class="icon-svg">
-                        <path
-                            d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"
-                            fill="currentColor" />
+            <div class="hud">
+                <button type="button" id="player-pill" class="pill" aria-haspopup="dialog" aria-controls="settings"
+                    aria-label="Connecting. Open settings">
+                    <svg class="ring is-me" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle class="q q1" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="19 81" stroke-dashoffset="-53" />
+                        <circle class="q q2" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="19 81" stroke-dashoffset="-78" />
+                        <circle class="q q3" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="19 81" stroke-dashoffset="-28" />
+                        <circle class="q q4" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="19 81" stroke-dashoffset="-3" />
                     </svg>
-                </div>
-                <span class="text">CONNECTING</span>
-            </div>
-
-            <!-- System Buttons (Center) -->
-            <div class="header-system-buttons">
-                <button id="btn-back" class="system-btn" data-key="back">
-                    <svg viewBox="0 0 24 24" width="14" height="14">
-                        <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z" fill="currentColor" />
-                    </svg>
-                    <span>SELECT</span>
-                </button>
-                <button id="btn-guide" class="system-btn guide-btn" data-key="guide">
-                    <svg viewBox="0 0 24 24" width="18" height="18">
-                        <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2" />
-                        <circle cx="12" cy="12" r="4" fill="currentColor" />
-                    </svg>
-                </button>
-                <button id="btn-start" class="system-btn" data-key="start">
-                    <span>START</span>
-                    <svg viewBox="0 0 24 24" width="14" height="14">
-                        <path d="M8.59 16.59L10 18l6-6-6-6-1.41 1.41L13.17 12z" fill="currentColor" />
+                    <span class="pill-player" id="pill-player" aria-hidden="true">P–</span>
+                    <span class="dot is-warn" id="conn-dot" aria-hidden="true"></span>
+                    <span class="conn-text" id="conn-text">Connecting…</span>
+                    <span class="latency" id="latency" aria-hidden="true">— ms</span>
+                    <svg class="pill-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+                        <circle cx="15" cy="7" r="2.2" />
+                        <circle cx="9" cy="17" r="2.2" />
                     </svg>
                 </button>
             </div>
 
-            <button id="settings-btn" aria-label="Settings">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                    stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="3"></circle>
-                    <path
-                        d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">
-                    </path>
-                </svg>
+            <button type="button" id="rb" class="cap shoulder bumper" data-key="rb" aria-label="Right bumper">
+                <span class="legend">RB</span>
+            </button>
+            <button type="button" id="rt" class="cap shoulder trigger" data-trigger="right" aria-label="Right trigger">
+                <span class="trigger-fill" aria-hidden="true"></span>
+                <span class="legend">RT</span>
             </button>
         </header>
 
-        <!-- Controls Layer -->
-        <main id="controls-area">
-            <!-- Left Zone: D-Pad / Thumbstick -->
-            <section class="zone left-zone" id="zone-left">
-                <div class="zone-label">MOVEMENT</div>
-
-                <!-- Dynamic Floating Thumbstick (Default) -->
-                <div id="thumbstick-layer">
-                    <div id="thumbstick-base"></div>
-                    <div id="thumbstick-knob"></div>
-                    <!-- Visual cue for touch area -->
-                    <div class="touch-hint">TOUCH ANYWHERE</div>
+        <!-- Controls -->
+        <main class="stage" id="stage">
+            <div class="zone stick-zone" id="stick-left" data-stick="left" role="group"
+                aria-label="Left stick. Touch and drag anywhere here. Double-tap and hold to click.">
+                <div class="stick" aria-hidden="true">
+                    <div class="stick-base"></div>
+                    <div class="stick-knob">
+                        <div class="cap"></div>
+                    </div>
                 </div>
+            </div>
 
-                <!-- D-Pad (Hidden by default) -->
-                <div id="dpad-container" style="display: none;">
-                    <button id="btn-up" class="dpad-btn" data-key="up">
-                        <svg viewBox="0 0 24 24">
-                            <path d="M7 14l5-5 5 5z" fill="currentColor" />
-                        </svg>
+            <div class="zone dpad" id="dpad" role="group" aria-label="D-pad">
+                <div class="dpad-body" id="dpad-body">
+                    <div class="dpad-bar is-v" aria-hidden="true"></div>
+                    <div class="dpad-bar is-h" aria-hidden="true"></div>
+                    <button type="button" class="dpad-arm up" data-key="up" aria-label="D-pad up">
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 7.5 18 16H6z" /></svg>
                     </button>
-                    <button id="btn-left" class="dpad-btn" data-key="left">
-                        <svg viewBox="0 0 24 24">
-                            <path d="M14 7l-5 5 5 5z" fill="currentColor" />
-                        </svg>
+                    <button type="button" class="dpad-arm left" data-key="left" aria-label="D-pad left">
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 12 16 6v12z" /></svg>
                     </button>
-                    <button id="btn-right" class="dpad-btn" data-key="right">
-                        <svg viewBox="0 0 24 24">
-                            <path d="M10 17l5-5-5-5z" fill="currentColor" />
-                        </svg>
+                    <button type="button" class="dpad-arm right" data-key="right" aria-label="D-pad right">
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.5 12 8 18V6z" /></svg>
                     </button>
-                    <button id="btn-down" class="dpad-btn" data-key="down">
-                        <svg viewBox="0 0 24 24">
-                            <path d="M7 10l5 5 5-5z" fill="currentColor" />
-                        </svg>
+                    <button type="button" class="dpad-arm down" data-key="down" aria-label="D-pad down">
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 16.5 6 8h12z" /></svg>
                     </button>
-                    <div class="dpad-center"></div>
                 </div>
-            </section>
+            </div>
 
-            <!-- Right Zone: ABXY Buttons -->
-            <section class="zone right-zone">
-                <div class="zone-label">ACTIONS</div>
-                <div id="actions-container">
-                    <button id="btn-y" class="action-btn" data-key="y">Y</button>
-                    <button id="btn-x" class="action-btn" data-key="x">X</button>
-                    <button id="btn-b" class="action-btn" data-key="b">B</button>
-                    <button id="btn-a" class="action-btn" data-key="a">A</button>
+            <div class="menu">
+                <div class="menu-row">
+                    <button type="button" class="cap menu-btn is-round" data-key="ls" aria-label="Click left stick, L3">
+                        <span class="legend">L3</span>
+                    </button>
+                    <button type="button" class="cap menu-btn" data-key="back" aria-label="View button (Back)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="4" y="5" width="11" height="9" rx="1.5" />
+                            <path d="M9 17.5V18a1.5 1.5 0 0 0 1.5 1.5h8A1.5 1.5 0 0 0 20 18v-6a1.5 1.5 0 0 0-1.5-1.5H18" />
+                        </svg>
+                    </button>
+                    <button type="button" class="cap menu-btn guide" data-key="guide" data-hold="1" aria-label="Guide button. Hold to press">
+                        <svg class="ring is-me" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle class="q q1" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="19 81" stroke-dashoffset="-53" />
+                            <circle class="q q2" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="19 81" stroke-dashoffset="-78" />
+                            <circle class="q q3" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="19 81" stroke-dashoffset="-28" />
+                            <circle class="q q4" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="19 81" stroke-dashoffset="-3" />
+                        </svg>
+                    </button>
+                    <button type="button" class="cap menu-btn" data-key="start" aria-label="Menu button (Start)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                            <path d="M5 7h14M5 12h14M5 17h14" />
+                        </svg>
+                    </button>
+                    <button type="button" class="cap menu-btn is-round" data-key="rs" aria-label="Click right stick, R3">
+                        <span class="legend">R3</span>
+                    </button>
                 </div>
-            </section>
+                <div class="notices" id="notices" aria-live="polite">
+                    <span class="chip is-warn" id="chip-demo" aria-label="Demo mode. Inputs aren't reaching a game." hidden>Demo mode</span>
+                    <span class="chip is-me" id="chip-shared" hidden></span>
+                </div>
+            </div>
+
+            <div class="zone stick-zone" id="stick-right" data-stick="right" role="group"
+                aria-label="Right stick. Touch and drag anywhere here. Double-tap and hold to click.">
+                <div class="stick" aria-hidden="true">
+                    <div class="stick-base"></div>
+                    <div class="stick-knob">
+                        <div class="cap"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="zone face" id="face" role="group" aria-label="Face buttons">
+                <div class="face-diamond">
+                    <button type="button" class="cap face-btn y" data-key="y" aria-label="Y button"><span class="legend">Y</span></button>
+                    <button type="button" class="cap face-btn x" data-key="x" aria-label="X button"><span class="legend">X</span></button>
+                    <button type="button" class="cap face-btn b" data-key="b" aria-label="B button"><span class="legend">B</span></button>
+                    <button type="button" class="cap face-btn a" data-key="a" aria-label="A button"><span class="legend">A</span></button>
+                </div>
+            </div>
         </main>
-    </div>
 
-    <!-- Modals -->
-    <div id="settings-modal" class="modal-backdrop">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2>SETTINGS</h2>
-                <button id="close-settings" class="icon-btn">
-                    <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" width="24" height="24">
-                        <path d="M18 6L6 18M6 6l12 12"></path>
-                    </svg>
+        <!-- Player moment -->
+        <div class="splash" id="splash" aria-hidden="true">
+            <div class="splash-card">
+                <svg class="ring is-me" viewBox="0 0 24 24">
+                    <circle class="q q1" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="19 81" stroke-dashoffset="-53" />
+                    <circle class="q q2" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="19 81" stroke-dashoffset="-78" />
+                    <circle class="q q3" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="19 81" stroke-dashoffset="-28" />
+                    <circle class="q q4" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="19 81" stroke-dashoffset="-3" />
+                </svg>
+                <div>
+                    <div class="splash-title" id="splash-title">Player 1</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+        <!-- Rotate hint (portrait only) -->
+        <div class="hint" id="rotate-hint" role="status">
+            <span class="hint-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="9" width="13" height="8" rx="1.5" transform="rotate(-90 9.5 13)" />
+                    <path d="M14 5a6 6 0 0 1 6 6M20 11l-2-1.6M20 11l1.6-2" />
+                </svg>
+            </span>
+            <span class="hint-text"><b>Turn your phone sideways</b>for the full layout.</span>
+            <button type="button" class="btn" id="rotate-dismiss">OK</button>
+        </div>
+
+        <!-- Install hint -->
+        <div class="hint" id="install-hint" role="dialog" aria-labelledby="install-title">
+            <span class="hint-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+                    <path d="M12 8v6M9.5 11.5 12 14l2.500-2.500" />
+                </svg>
+            </span>
+            <span class="hint-text">
+                <b id="install-title">Keep it on your Home Screen</b>
+                <span id="install-text">Opens full screen, like a real app.</span>
+            </span>
+            <a class="btn is-primary" id="install-action" href="#" role="button" hidden>Install</a>
+            <button type="button" class="icon-btn" id="install-dismiss" aria-label="Dismiss">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+        </div>
+
+        <!-- Settings -->
+        <div class="scrim" id="scrim"></div>
+        <aside class="sheet" id="settings" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="settings-title">Settings</h2>
+                <button type="button" class="icon-btn" id="settings-close" aria-label="Close settings">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
                 </button>
             </div>
-
-            <div class="setting-group">
-                <label class="setting-row">
-                    <span>Controller</span>
-                    <select id="controller-select">
-                        <option value="1">Player 1</option>
-                        <option value="2">Player 2</option>
-                        <option value="3">Player 3</option>
-                        <option value="4">Player 4</option>
-                    </select>
-                </label>
-                <div class="setting-description" id="controller-desc">
-                    Connecting as Player 1...
-                </div>
-            </div>
-
-            <div class="setting-group">
-                <label class="setting-row">
-                    <span>Input Method</span>
-                    <div class="toggle-container">
-                        <input type="checkbox" id="input-mode-toggle" checked>
-                        <span class="toggle-track">
-                            <span class="toggle-knob"></span>
-                        </span>
+            <div class="sheet-body">
+                <section class="group" aria-labelledby="g-player">
+                    <span class="eyebrow" id="g-player">Player</span>
+                    <div class="slots" id="slots">
+                        <button type="button" class="slot" data-slot="1" aria-pressed="false"><span class="slot-num">1</span><span class="slot-state">Free</span></button>
+                        <button type="button" class="slot" data-slot="2" aria-pressed="false"><span class="slot-num">2</span><span class="slot-state">Free</span></button>
+                        <button type="button" class="slot" data-slot="3" aria-pressed="false"><span class="slot-num">3</span><span class="slot-state">Free</span></button>
+                        <button type="button" class="slot" data-slot="4" aria-pressed="false"><span class="slot-num">4</span><span class="slot-state">Free</span></button>
                     </div>
-                </label>
-                <div class="setting-description" id="input-mode-desc">
-                    Dynamic Stick active. Touch anywhere on left side to move.
-                </div>
-            </div>
+                </section>
 
-            <div class="setting-group">
-                <label class="setting-row">
-                    <span>Screen Wake Lock</span>
-                    <div class="toggle-container">
-                        <input type="checkbox" id="wakelock-toggle" checked>
-                        <span class="toggle-track">
-                            <span class="toggle-knob"></span>
-                        </span>
+                <section class="group" aria-labelledby="g-layout">
+                    <span class="eyebrow" id="g-layout">Layout</span>
+                    <div class="row">
+                        <div class="row-text">
+                            <span class="row-label" id="l-left">Left thumb</span>
+                        </div>
+                        <div class="seg" role="radiogroup" aria-labelledby="l-left" data-setting="left">
+                            <button type="button" role="radio" data-value="stick">Stick</button>
+                            <button type="button" role="radio" data-value="dpad">D-pad</button>
+                        </div>
                     </div>
-                </label>
-                <div class="setting-description" id="wakelock-desc">
-                    Prevents screen from sleeping during use.
+                    <div class="row">
+                        <div class="row-text">
+                            <span class="row-label" id="l-hand">Left-handed (swap sides)</span>
+                        </div>
+                        <label class="switch"><input type="checkbox" data-setting="lefty" aria-labelledby="l-hand"><span></span></label>
+                    </div>
+                    <div class="row is-stacked">
+                        <div class="row-head">
+                            <label class="row-label" for="s-scale">Button size</label>
+                            <output class="row-value" data-for="scale">100%</output>
+                        </div>
+                        <input type="range" id="s-scale" data-setting="scale" min="80" max="125" step="5">
+                    </div>
+                </section>
+
+                <section class="group" aria-labelledby="g-sticks">
+                    <span class="eyebrow" id="g-sticks">Sticks</span>
+                    <div class="row is-stacked">
+                        <div class="row-head">
+                            <label class="row-label" for="s-deadzone">Dead zone</label>
+                            <output class="row-value" data-for="deadzone">8%</output>
+                        </div>
+                        <input type="range" id="s-deadzone" data-setting="deadzone" min="0" max="30" step="1">
+                    </div>
+                    <div class="row is-stacked">
+                        <div class="row-head">
+                            <label class="row-label" for="s-sensitivity">Sensitivity</label>
+                            <output class="row-value" data-for="sensitivity">100%</output>
+                        </div>
+                        <input type="range" id="s-sensitivity" data-setting="sensitivity" min="50" max="150" step="5">
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <span class="row-label" id="l-click">Stick click</span>
+                        </div>
+                        <div class="seg" role="radiogroup" aria-labelledby="l-click" data-setting="stickClick">
+                            <button type="button" role="radio" data-value="doubletap">Double-tap</button>
+                            <button type="button" role="radio" data-value="buttons">Buttons</button>
+                            <button type="button" role="radio" data-value="off">Off</button>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <span class="row-label" id="l-gyro">Gyro aim</span>
+                            <span class="row-desc" id="gyro-desc">Tilt your phone to move the right stick.</span>
+                        </div>
+                        <label class="switch"><input type="checkbox" data-setting="gyro" id="s-gyro" aria-labelledby="l-gyro" aria-describedby="gyro-desc"><span></span></label>
+                    </div>
+                    <div class="subrow" id="gyro-extra" hidden>
+                        <button type="button" class="btn" id="gyro-center">Re-centre</button>
+                        <button type="button" class="btn" data-toggle="gyroInvertX" aria-pressed="false">Flip left/right</button>
+                        <button type="button" class="btn" data-toggle="gyroInvertY" aria-pressed="false">Flip up/down</button>
+                    </div>
+                </section>
+
+                <section class="group" aria-labelledby="g-feel">
+                    <span class="eyebrow" id="g-feel">Feel</span>
+                    <div class="row">
+                        <div class="row-text">
+                            <span class="row-label" id="l-haptics">Vibration</span>
+                            <span class="row-desc" id="haptics-desc">Taps on press, and rumble from the game.</span>
+                        </div>
+                        <label class="switch"><input type="checkbox" data-setting="haptics" aria-labelledby="l-haptics" aria-describedby="haptics-desc"><span></span></label>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <span class="row-label" id="l-strength">Strength</span>
+                        </div>
+                        <div class="seg" role="radiogroup" aria-labelledby="l-strength" data-setting="hapticStrength">
+                            <button type="button" role="radio" data-value="light">Light</button>
+                            <button type="button" role="radio" data-value="medium">Medium</button>
+                            <button type="button" role="radio" data-value="strong">Strong</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="group" aria-labelledby="g-display">
+                    <span class="eyebrow" id="g-display">Display</span>
+                    <div class="row">
+                        <div class="row-text">
+                            <span class="row-label" id="l-theme">Theme</span>
+                        </div>
+                        <div class="seg" role="radiogroup" aria-labelledby="l-theme" data-setting="theme">
+                            <button type="button" role="radio" data-value="dark">Dark</button>
+                            <button type="button" role="radio" data-value="oled">Black</button>
+                            <button type="button" role="radio" data-value="light">Light</button>
+                        </div>
+                    </div>
+                    <div class="row" id="row-fullscreen" hidden>
+                        <div class="row-text">
+                            <span class="row-label">Full screen</span>
+                        </div>
+                        <button type="button" class="btn is-small" id="btn-fullscreen">Enter</button>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <span class="row-label" id="l-latency">Show latency (ms)</span>
+                        </div>
+                        <label class="switch"><input type="checkbox" data-setting="latency" aria-labelledby="l-latency"><span></span></label>
+                    </div>
+                    <div class="row">
+                        <div class="row-text">
+                            <span class="row-label" id="l-awake">Keep screen awake</span>
+                        </div>
+                        <label class="switch"><input type="checkbox" data-setting="awake" aria-labelledby="l-awake"><span></span></label>
+                    </div>
+                </section>
+
+                <section class="group" id="g-keys-group" aria-labelledby="g-keys" hidden>
+                    <span class="eyebrow" id="g-keys">Keyboard (for testing on a computer)</span>
+                    <dl class="keys">
+                        <dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Left stick</dd>
+                        <dt><kbd>T</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd></dt><dd>Right stick</dd>
+                        <dt><kbd>↑</kbd> <kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd></dt><dd>D-pad</dd>
+                        <dt><kbd>K</kbd> <kbd>L</kbd> <kbd>J</kbd> <kbd>I</kbd></dt><dd>A, B, X, Y</dd>
+                        <dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>LB, RB</dd>
+                        <dt><kbd>1</kbd> <kbd>3</kbd></dt><dd>LT, RT</dd>
+                        <dt><kbd>V</kbd> <kbd>N</kbd></dt><dd>L3, R3</dd>
+                        <dt><kbd>Enter</kbd> <kbd>⌫</kbd> <kbd>Home</kbd></dt><dd>Menu, View, Guide</dd>
+                    </dl>
+                </section>
+
+                <section class="group" aria-labelledby="g-about">
+                    <span class="eyebrow" id="g-about">More</span>
+                    <div class="subrow">
+                        <button type="button" class="btn" id="replay-coach">Tips</button>
+                        <button type="button" class="btn" id="open-install">Add to Home Screen</button>
+                        <a class="btn" href="/setup">Help</a>
+                    </div>
+                    <p class="about" id="about-text">Open Web Controller</p>
+                </section>
+            </div>
+        </aside>
+
+        <!-- First-run coach -->
+        <div class="dialog" id="coach" role="dialog" aria-modal="true" aria-labelledby="coach-title-1">
+            <div class="card coach-card" tabindex="-1">
+                <h2 class="card-title" id="coach-title-1">You're <span id="coach-player">in</span></h2>
+                <ul class="coach-tips">
+                    <li><b>Sticks</b>Touch anywhere on a side. The stick appears under your thumb.</li>
+                    <li><b>Triggers</b>Press for full, slide down to ease off.</li>
+                    <li><b>Guide</b>Hold the centre button, so you never hit it by accident.</li>
+                </ul>
+                <button type="button" class="btn is-me" id="coach-next">Play</button>
+            </div>
+        </div>
+
+        <!-- Connection lost -->
+        <div class="dialog" id="lost" role="alertdialog" aria-modal="true" aria-labelledby="lost-title" aria-describedby="lost-text">
+            <div class="card" tabindex="-1">
+                <h2 class="card-title" id="lost-title">Can't reach your PC</h2>
+                <p class="card-text" id="lost-text">Still trying. Check your phone is on the same Wi-Fi and the PC is awake.</p>
+                <div class="card-actions">
+                    <button type="button" class="btn is-quiet" id="lost-wait">Keep waiting</button>
+                    <button type="button" class="btn is-primary" id="lost-retry">Try again</button>
                 </div>
             </div>
         </div>
+
+        <video class="keepawake" id="keepawake" playsinline loop preload="none" title="Keeping the screen awake" aria-hidden="true" tabindex="-1">
+            <source src="/static/media/keepawake.webm" type="video/webm">
+            <source src="/static/media/keepawake.mp4" type="video/mp4">
+        </video>
     </div>
 
-    <!-- Install Prompt -->
-    <div id="install-prompt" class="hidden">
-        <div class="install-content">
-            <span>Install OpenController for the best experience</span>
-            <button id="install-btn">INSTALL</button>
-            <button id="install-dismiss" class="icon-btn">✕</button>
-        </div>
-    </div>
+    <noscript>Open Web Controller needs JavaScript to send your button presses to the PC.</noscript>
 
-    <div id="rotate-prompt">
-        <div class="rotate-icon">
-            <svg viewBox="0 0 24 24" fill="currentColor" width="80" height="80">
-                <!-- Smartphone icon -->
-                <rect x="5" y="1" width="14" height="22" rx="2" ry="2" fill="none" stroke="currentColor"
-                    stroke-width="1.5" />
-                <rect x="7" y="4" width="10" height="14" fill="currentColor" opacity="0.3" />
-                <circle cx="12" cy="20" r="1" fill="currentColor" />
-                <line x1="9" y1="2.5" x2="15" y2="2.5" stroke="currentColor" stroke-width="1" stroke-linecap="round" />
-            </svg>
-        </div>
-        <h3>ROTATE DEVICE</h3>
-        <p>This controller is designed for landscape mode.</p>
-    </div>
-
+    <script src="/static/vendor/socket.io.min.js"></script>
     <script src="/static/js/controller.js"></script>
 </body>
 
