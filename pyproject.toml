@@ -79,4 +79,5 @@ select = ["E", "F", "W", "I", "B", "UP"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-m 'not perf'"
+timeout = 60  # pytest-timeout: a hung test fails fast and prints all thread stacks
 markers = ["perf: real-socket latency benchmarks (slow; run with -m perf)"]

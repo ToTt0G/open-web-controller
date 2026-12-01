@@ -1,39 +1,66 @@
 name: CI
 
+# Kept deliberately small to save Actions minutes:
+# - one PR run per push (older runs for the same branch are cancelled),
+# - docs/media/promo-only changes skip CI,
+# - 3 test jobs (oldest + newest Python on Linux, one Windows) instead of a full 2x4 matrix,
+# - the wheel check runs inside a test job, the perf job only on main or on demand,
+# - hard time limits so a hung test can never burn hours.
 on:
   push:
-    branches: [main, master]
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "promo/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - "LICENSE"
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "promo/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - "LICENSE"
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     name: ${{ matrix.os }} / py${{ matrix.python }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        python: ["3.10", "3.11", "3.12", "3.13"]
+        include:
+          - { os: ubuntu-latest, python: "3.10" }
+          - { os: ubuntu-latest, python: "3.13", package: true }
+          - { os: windows-latest, python: "3.12" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
           cache: pip
-          cache-dependency-path: requirements*.txt
+          cache-dependency-path: |
+            requirements*.txt
+            pyproject.toml
       - name: Install
         env:
           VGAMEPAD_SKIP_VIGEMBUS_INSTALL: "true"  # never run vgamepad's ViGEmBus MSI on a runner (vgamepad#43)
         # The demo backend is used in tests; drivers (vgamepad/evdev) are optional.
-        run: |
-          python -m pip install --upgrade pip
-          pip install flask flask-socketio simple-websocket cryptography qrcode pillow pytest ruff
+        run: pip install flask flask-socketio simple-websocket cryptography qrcode pillow pytest pytest-timeout ruff
       - name: Ruff
         run: ruff check .
       - name: Pytest
+        # Per-test limit (pyproject: timeout = 60) prints every thread's stack if a test hangs.
         run: pytest -q
       - name: Smoke test (server starts and serves /status)
         if: runner.os == 'Linux'
@@ -41,12 +68,20 @@ jobs:
           python app.py --backend demo --tls http --port 5055 --no-open --no-qr &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:5055/status && break; sleep 0.5; done
           curl -fsS http://127.0.0.1:5055/lobby > /dev/null
+      - name: Build wheel and check it ships the UI
+        if: matrix.package
+        run: |
+          pip install build
+          python -m build --wheel
+          python -c "import zipfile,glob; n=zipfile.ZipFile(glob.glob('dist/*.whl')[0]).namelist(); assert 'owc/templates/index.html' in n and any(x.startswith('owc/static/') for x in n), n"
 
   perf:
-    # Latency regression (8 phones over real WebSockets, p99 < 25 ms). Shared runners are noisy,
-    # so this job is informational and never blocks a merge.
+    # Latency regression (8 phones over real WebSockets, p99 < 25 ms). Runs on main and on demand
+    # only; shared runners are noisy, so it never blocks anything.
     name: perf (non-blocking)
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
@@ -54,31 +89,10 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements*.txt
+          cache-dependency-path: |
+            requirements*.txt
+            pyproject.toml
       - name: Install
-        env:
-          VGAMEPAD_SKIP_VIGEMBUS_INSTALL: "true"
-        run: |
-          python -m pip install --upgrade pip
-          pip install flask flask-socketio simple-websocket cryptography qrcode pillow pytest aiohttp psutil
+        run: pip install flask flask-socketio simple-websocket cryptography qrcode pillow pytest pytest-timeout aiohttp psutil
       - name: Perf regression test
         run: pytest -m perf -q -s
-      - name: Benchmark sweep (report only)
-        run: python -m bench.run --clients 1,4,8,16 --seconds 5 --label ci
-      - uses: actions/upload-artifact@v4
-        with:
-          name: bench-results
-          path: bench/results/ci.json
-
-  package:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Build wheel and check it ships the UI
-        run: |
-          pip install build
-          python -m build
-          python -c "import zipfile,glob; n=zipfile.ZipFile(glob.glob('dist/*.whl')[0]).namelist(); assert 'owc/templates/index.html' in n and any(x.startswith('owc/static/') for x in n), n"
