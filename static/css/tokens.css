@@ -38,11 +38,15 @@
     --volt: #D4FF3A;
     --volt-ink: #1A2000;
 
-    /* Players */
+    /* Players (slot 1–8). 5–8 sit in the hue gaps of 1–4; every one is ≥ 5.7:1 on Ink 900. */
     --p1: #3B8BFF;
     --p2: #FF4D8D;
     --p3: #1FD6B4;
     --p4: #FF9A2E;
+    --p5: #9B7DFF;
+    --p6: #FFE04A;
+    --p7: #7CD94A;
+    --p8: #EE7BF0;
 
     /* Face buttons */
     --face-a: #5BE37D;
@@ -75,6 +79,10 @@
     --cap-shadow: 0 1px 0 rgba(0, 0, 0, .5), 0 8px 18px rgba(0, 0, 0, .42);
     --scrim: rgba(4, 6, 10, .72);
     --me: var(--fog-400);
+    /* How much of a player colour survives when it is used as TEXT. 100% on dark; the light
+       theme mixes it with ink so all eight stay readable (≥ 4.5:1) on white. */
+    --player-text-mix: 100%;
+    --player-text-ink: #10131A;
 
     /* Type */
     --font-display: "Unbounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -139,6 +147,7 @@
     --face-b: #DC3138;
     --face-x: #1D6FD8;
     --face-y: #B98300;
+    --player-text-mix: 46%;
     color-scheme: light;
 }
 
@@ -146,6 +155,10 @@
 :root[data-player="2"] { --me: var(--p2); }
 :root[data-player="3"] { --me: var(--p3); }
 :root[data-player="4"] { --me: var(--p4); }
+:root[data-player="5"] { --me: var(--p5); }
+:root[data-player="6"] { --me: var(--p6); }
+:root[data-player="7"] { --me: var(--p7); }
+:root[data-player="8"] { --me: var(--p8); }
 
 *,
 *::before,
@@ -237,10 +250,15 @@ a {
 .ring.is-logo .q4 { stroke: var(--p4); }
 .ring .core { fill: var(--volt); }
 
+/* Slots 5–8 light the same quadrants again, in their own colours. */
 :root[data-player="1"] .ring.is-me .q1,
 :root[data-player="2"] .ring.is-me .q2,
 :root[data-player="3"] .ring.is-me .q3,
-:root[data-player="4"] .ring.is-me .q4 {
+:root[data-player="4"] .ring.is-me .q4,
+:root[data-player="5"] .ring.is-me .q1,
+:root[data-player="6"] .ring.is-me .q2,
+:root[data-player="7"] .ring.is-me .q3,
+:root[data-player="8"] .ring.is-me .q4 {
     stroke: var(--me);
 }
 

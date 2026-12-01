@@ -43,7 +43,7 @@ def test_connect_auto_assigns_and_sends_server_info(env):
     app, sio, backend, connect = env
     c1 = connect()
     got = received(c1)
-    assert got["server_info"][0] == {"version": __version__, "backend": "demo", "players_max": 4}
+    assert got["server_info"][0] == {"version": __version__, "backend": "demo", "players_max": 8}
     assert got["controller_assigned"][0]["controller"] == 1
     assert got["controller_assigned"][0]["success"] is True
     assert got["controller_assigned"][0]["auto_assigned"] is True
@@ -87,7 +87,7 @@ def test_select_controller_moves_and_releases_old_pad(env):
     assert events(c, "controller_assigned")[-1]["controller"] == 3
     hub = app.extensions["owc_hub"]
     assert 1 not in hub.pads and 3 in hub.pads
-    assert hub.status() == {"1": 0, "2": 0, "3": 1, "4": 0}
+    assert hub.status() == {"1": 0, "2": 0, "3": 1, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0}
     assert pad(backend, 3).buttons == frozenset()
 
 

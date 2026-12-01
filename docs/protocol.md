@@ -2,17 +2,17 @@
 
 Everything a phone does goes through one Socket.IO connection to the server on your PC. This page documents the messages and HTTP routes so you can write your own client, a bot for testing, or a new backend.
 
-The source of truth is `owc/server.py`. Protocol version: Open Web Controller 2.0.
+The source of truth is `owc/server.py`. Protocol version: Open Web Controller 2.1.
 
 ## Connecting
 
 Connect a Socket.IO client (v4) to the server's default namespace, for example `http://192.168.1.42:5000`.
 
-- A normal connection is a **player**. The server assigns it the emptiest player slot (1 to 4) and replies with `controller_assigned`.
-- A player may send connect auth `{device: str, slot: 1..4}`, as in `io({auth: {device, slot}})`. `device` is a stable id for that phone (at most 64 characters, the controller keeps one in `localStorage`). A device that reconnects gets its previous slot back if nobody else is on it, and a stale socket of the same device is replaced in place: the new socket takes over the same virtual gamepad (the game never sees it unplugged), whatever the old socket held is released, and the old socket is disconnected. `slot` is only a hint, used when the server does not know the device (for example after a restart) and that slot is empty. Both fields are optional.
+- A normal connection is a **player**. The server assigns it the emptiest player slot (1 to `players_max`, 8 by default; `--max-players` lowers it) and replies with `controller_assigned`.
+- A player may send connect auth `{device: str, slot: 1..players_max}`, as in `io({auth: {device, slot}})`. `device` is a stable id for that phone (at most 64 characters, the controller keeps one in `localStorage`). A device that reconnects gets its previous slot back if nobody else is on it, and a stale socket of the same device is replaced in place: the new socket takes over the same virtual gamepad (the game never sees it unplugged), whatever the old socket held is released, and the old socket is disconnected. `slot` is only a hint, used when the server does not know the device (for example after a restart) and that slot is empty. Both fields are optional.
 - A connection with the query string `?type=lobby` is a **lobby screen**. It gets no slot and is not counted as a player. Emit `join_lobby` after connecting to receive live input events.
 
-Several phones may share a slot, when one picks an occupied slot with `select_controller` or when more than four are connected. Their inputs are merged: a button is held while any phone holds it, and each stick or trigger axis takes the value with the largest magnitude. When a phone disconnects, exactly what it was holding is released.
+Several phones may share a slot, when one picks an occupied slot with `select_controller` or when more phones than `players_max` are connected (the extra phone joins the least-used slot, lowest number first). Their inputs are merged: a button is held while any phone holds it, and each stick or trigger axis takes the value with the largest magnitude. When a phone disconnects, exactly what it was holding is released.
 
 The Engine.IO heartbeat runs every 2 s with a 3 s timeout, so a dead phone is dropped within about 5 s. Before that, a phone that holds an input, sends nothing for 1.5 s and leaves a heartbeat unanswered for more than 1 s has its inputs released. Socket.IO clients answer heartbeats by themselves, so a healthy phone holding a stick still is never released. If the same connection recovers after such a release (a short Wi-Fi stall), the server sends it `resync` with its next `input` or `ping`, once per release, and the phone should re-send everything it still holds.
 
@@ -47,7 +47,7 @@ The server validates every payload. Numbers are clamped to their range. Unknown 
 
 ### `select_controller`
 
-`{controller: 1..4}` moves the phone to another player slot. The server answers with `controller_assigned`. An invalid number keeps the current slot and returns `success: false`.
+`{controller: 1..players_max}` moves the phone to another player slot. The server answers with `controller_assigned`. An invalid number keeps the current slot and returns `success: false`.
 
 ### `ping`
 
@@ -61,13 +61,20 @@ Lobby screens only. Joins the room that receives `controller_input`.
 
 | Event | Payload | Sent to |
 | --- | --- | --- |
-| `server_info` | `{version: str, backend: str, players_max: 4}` | Each client on connect |
-| `controller_assigned` | `{controller: int, success: bool, backend: str, auto_assigned?: bool, error?: str}` | The phone that connected or switched slot |
-| `controller_status` | `{"1": n, "2": n, "3": n, "4": n}` where `n` is the number of phones on that slot | Everyone, whenever it changes |
+| `server_info` | `{version: str, backend: str, players_max: int}` | Each client on connect |
+| `host_info` | `{players_max: int, pc_controllers: int, pc_controller_names: [str], pad_types: {"1": type\|null, ..., "<players_max>": type\|null}, display: {"1": int\|null, ...}}` | Each client (phones and lobby screens) on connect and on `join_lobby`; everyone whenever it changes |
+| `controller_assigned` | `{controller: int, success: bool, backend: str, pad_type: type\|null, display: int\|null, auto_assigned?: bool, error?: str}` | The phone that connected or switched slot |
+| `controller_status` | `{"1": n, ..., "<players_max>": n}` where `n` is the number of phones on that slot | Everyone, whenever it changes |
 | `client_count` | `int`, the number of connected phones (lobby screens excluded) | Everyone, whenever it changes |
 | `rumble` | `{controller: int, large: float, small: float}` with motor strengths from 0 to 1 | The phones on that slot |
 | `controller_input` | `{controller: int, input: <validated input payload>}` | Lobby screens |
 | `resync` | none | A phone whose held inputs were released by the input lease and that is talking again |
+
+`type` is the kind of virtual gamepad that is plugged in for a slot: `"xbox"` (Windows, virtual Xbox 360), `"ds4"` (Windows, virtual DualShock 4), `"uinput"` (Linux, Xbox-style) or `"demo"`; `null` when the slot has no gamepad right now. On Windows (`--pad-type auto`, the default) a new gamepad is an Xbox 360 pad while XInput has a free user index, counting real Xbox controllers and our own pads (XInput has 4 in total), and a DualShock 4 after that. Steam (with PlayStation configuration support), SDL games and most emulators see all of them; games that only speak XInput see at most 4 controllers in total. `--pad-type xbox` or `ds4` forces one type.
+
+`pc_controllers` is the number of game controllers attached to the PC itself that are not Open Web Controller's (Windows: connected XInput controllers minus ours; Linux: `/dev/input` gamepads, when python-evdev can read them; `--pc-controllers N` overrides detection). It is 0 to 8. The server checks every 3 s and sends `host_info` when the number changes. `pc_controller_names` has one entry per controller (generic names on Windows).
+
+`display` is the player number to show for each slot, `null` when the slot has no gamepad. The server picks it when the slot's gamepad is created and keeps it until the slot empties, so PC controllers coming and going never renumber live players. On Windows an Xbox 360 pad gets the XInput user index it appeared at, plus one: the order games that use XInput see. Other pads (DualShock 4, Linux, demo) get a best guess: `pc_controllers` at that moment, plus the live slots before it, plus one, moved past any number already in use. Clients from older servers without `display` show slot `n` as `pc_controllers + n`. The server keeps slots 1..`players_max`.
 
 `success: false` in `controller_assigned` means the virtual gamepad for that slot could not be created (for example the driver is missing). `error` carries the reason.
 
@@ -100,12 +107,16 @@ Once the server is shutting down (`POST /shutdown`), it creates no new gamepads:
 ```json
 {
   "running": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "backend": "vigem",
   "controller_connected": true,
-  "controllers": {"1": 1, "2": 1, "3": 0, "4": 0},
+  "controllers": {"1": 1, "2": 1, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0},
   "clients": 2,
-  "players_max": 4,
+  "players_max": 8,
+  "pc_controllers": 3,
+  "pc_controller_names": ["Xbox controller", "Xbox controller", "Xbox controller"],
+  "pad_types": {"1": "xbox", "2": "ds4", "3": null, "4": null, "5": null, "6": null, "7": null, "8": null},
+  "display": {"1": 4, "2": 5, "3": null, "4": null, "5": null, "6": null, "7": null, "8": null},
   "join_url": "https://192-168-1-42.local-ip.sh:5000",
   "fallback_url": "http://192.168.1.42:5001",
   "tls_mode": "trusted",

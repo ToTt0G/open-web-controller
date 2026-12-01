@@ -14,7 +14,7 @@ import threading
 import webbrowser
 
 from . import __version__
-from .backends import CHOICES, EVDEV_INSTALL_HINT, BackendError, create_backend
+from .backends import CHOICES, EVDEV_INSTALL_HINT, PAD_TYPES, BackendError, create_backend
 from .net import TLS_MODES, get_local_ip, get_mkcert_ca_path, plan_tls
 
 VIGEM_URL = "https://github.com/nefarius/ViGEmBus/releases/latest"
@@ -75,6 +75,38 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _int_range(lo: int, hi: int, env: str | None = None):
+    also = f" (check {env} too)" if env else ""
+
+    def parse(v: str) -> int:
+        try:
+            n = int(v)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"expected a whole number {lo}..{hi}, got {v!r}{also}") from None
+        if not lo <= n <= hi:
+            raise argparse.ArgumentTypeError(f"expected {lo}..{hi}, got {n}{also}")
+        return n
+
+    return parse
+
+
+def _choice(options, env: str):
+    def parse(v: str) -> str:
+        v = v.strip().lower()
+        if v not in options:
+            raise argparse.ArgumentTypeError(f"{v!r} is not one of {', '.join(options)} (check {env} too)")
+        return v
+
+    return parse
+
+
+def _env_str(name: str) -> str | None:
+    """Env default handed to argparse as a string, so the option's `type` check runs on it too
+    (argparse runs `type` on string defaults, but never checks `choices` on a default)."""
+    v = os.environ.get(name, "").strip()
+    return v or None
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="owc",
@@ -89,6 +121,17 @@ def build_parser() -> argparse.ArgumentParser:
                    help="port (default 5000, env OWC_PORT); the next free port is used if busy")
     p.add_argument("--backend", choices=CHOICES, default=os.environ.get("OWC_BACKEND", "auto").lower(),
                    help="virtual gamepad driver (default auto, env OWC_BACKEND)")
+    p.add_argument("--max-players", type=_int_range(1, 8, "OWC_MAX_PLAYERS"),
+                   default=_env_str("OWC_MAX_PLAYERS") or "8",
+                   help="phone player slots, 1-8 (default 8, env OWC_MAX_PLAYERS)")
+    p.add_argument("--pad-type", type=_choice(PAD_TYPES, "OWC_PAD_TYPE"), metavar="{" + ",".join(PAD_TYPES) + "}",
+                   default=_env_str("OWC_PAD_TYPE") or "auto",
+                   help="Windows virtual pad: auto (default) = Xbox 360 while XInput has a free slot (4 in "
+                        "total incl. real pads), then DualShock 4; xbox / ds4 force one type. env OWC_PAD_TYPE")
+    p.add_argument("--pc-controllers", type=_int_range(0, 8, "OWC_PC_CONTROLLERS"),
+                   default=_env_str("OWC_PC_CONTROLLERS"),
+                   help="number of controllers plugged into this PC, 0-8 (default: detected; "
+                        "env OWC_PC_CONTROLLERS)")
     p.add_argument("--tls", choices=TLS_MODES, default=os.environ.get("OWC_TLS", "auto").lower(),
                    help="auto (default): trusted HTTPS via *.local-ip.sh, no cert install, falls back to "
                         "plain HTTP; http; selfsigned (mkcert if installed); custom (--cert/--key). env OWC_TLS")
@@ -218,7 +261,7 @@ def main(argv=None) -> int:
 
     # ---- backend
     try:
-        backend, warning = create_backend(args.backend)
+        backend, warning = create_backend(args.backend, args.pad_type)
     except BackendError as e:
         print(f"\n  ERROR: {e}")
         if args.backend == "vigem":
@@ -255,7 +298,8 @@ def main(argv=None) -> int:
     # ---- app + ports (both ports of an HTTPS pair are bound before any URL is advertised)
     from .server import create_app, serve  # after logging setup
 
-    app, socketio = create_app(backend, port=args.port, https=tls.https, public_ip=ip, tls_mode=tls.mode)
+    app, socketio = create_app(backend, port=args.port, https=tls.https, public_ip=ip, tls_mode=tls.mode,
+                               max_players=args.max_players, pc_controllers=args.pc_controllers)
     ssl_ctx = tls.ssl_context
     bound = None
     try:

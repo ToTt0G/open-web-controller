@@ -225,7 +225,7 @@ body {
     font-family: var(--font-display);
     font-weight: 700;
     font-size: 13px;
-    color: var(--me);
+    color: color-mix(in srgb, var(--me) var(--player-text-mix), var(--player-text-ink));
     min-width: 2ch;
 }
 
@@ -908,10 +908,10 @@ body {
     color: var(--text-2);
 }
 
-/* Slot picker */
+/* Slot picker: every slot in two rows (one row when there are four or fewer) */
 .slots {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
     gap: var(--s2);
 }
 
@@ -939,13 +939,38 @@ body {
 .slot[data-slot="2"] { --c: var(--p2); }
 .slot[data-slot="3"] { --c: var(--p3); }
 .slot[data-slot="4"] { --c: var(--p4); }
+.slot[data-slot="5"] { --c: var(--p5); }
+.slot[data-slot="6"] { --c: var(--p6); }
+.slot[data-slot="7"] { --c: var(--p7); }
+.slot[data-slot="8"] { --c: var(--p8); }
 
 .slot-num {
     font-family: var(--font-display);
     font-weight: 800;
     font-size: 24px;
     line-height: 1.1;
-    color: var(--c);
+    color: color-mix(in srgb, var(--c) var(--player-text-mix), var(--player-text-ink));
+}
+
+/* "PS": this slot's pad is PlayStation-style. A mark, not a control. */
+.slot-tag {
+    position: absolute;
+    top: 5px;
+    right: 7px;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    line-height: 1;
+    color: var(--muted);
+    pointer-events: none;
+}
+
+/* One quiet line under the picker, only when there is something to explain. */
+.slots-note {
+    margin: var(--s3) 0 0;
+    font-size: 13px;
+    line-height: 1.35;
+    color: var(--muted);
 }
 
 .slot-state {
@@ -1245,7 +1270,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .coach-tips b {
-    color: var(--me);
+    color: color-mix(in srgb, var(--me) var(--player-text-mix), var(--player-text-ink));
     font-weight: 700;
 }
 

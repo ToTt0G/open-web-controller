@@ -39,7 +39,7 @@ def test_simultaneous_auto_joins_get_distinct_slots():
     res = {}
     _run_staggered([lambda i=i: res.__setitem__(i, hub.assign_client(f"p{i}")) for i in range(4)])
     assert sorted(slot for slot, ok in res.values() if ok) == [1, 2, 3, 4]
-    assert hub.status() == {"1": 1, "2": 1, "3": 1, "4": 1}
+    assert hub.status() == {"1": 1, "2": 1, "3": 1, "4": 1, "5": 0, "6": 0, "7": 0, "8": 0}
     assert hub.reserved == {}
 
 
@@ -73,7 +73,7 @@ def test_sid_removed_while_pad_is_created_is_never_committed():
     hub.remove_client("gone")  # disconnect / same device reconnect while the pad is plugging in
     t.join(5)
     assert "gone" not in hub.assign
-    assert hub.status() == {"1": 0, "2": 0, "3": 0, "4": 0}
+    assert hub.status() == {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0}
     assert hub.pads == {}  # the pad nobody ended up on was unplugged
     assert hub.reserved == {}
 
@@ -92,7 +92,7 @@ def test_same_device_twice_during_pad_creation_leaves_no_phantom():
     for c in clients:
         if c.is_connected():
             c.disconnect()
-    assert hub.status() == {"1": 0, "2": 0, "3": 0, "4": 0}
+    assert hub.status() == {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0}
     assert hub.assign == {} and hub.pads == {}
 
 

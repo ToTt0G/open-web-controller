@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-01
+
+Eight players, and phones that play next to the controllers already plugged into the PC.
+
+### Added
+
+- **Up to eight phone players**, up from four. `--max-players` (env `OWC_MAX_PLAYERS`) sets the number of slots, from 1 to 8.
+- **PlayStation-style pads on Windows.** Windows' Xbox controller API (XInput) only sees four controllers in total. Once those four are taken, the next phone becomes a virtual DualShock 4 instead of an Xbox 360 pad, so it stays visible. Steam (with PlayStation controller support turned on), SDL-based games and most emulators see every pad. Games that only speak XInput still see four. Rumble works on both pad types.
+- **`--pad-type auto|xbox|ds4`** (env `OWC_PAD_TYPE`) to force one kind of pad on Windows. The default, `auto`, picks per phone as described above.
+- **Controllers on the PC are counted.** The server detects controllers plugged into the host (Xbox-type controllers through XInput on Windows, gamepads through evdev on Linux). On Windows they take up Xbox slots, so phones switch to PlayStation-style pads that much sooner. `--pc-controllers N` (env `OWC_PC_CONTROLLERS`) overrides the detected number.
+- **Lobby and phone show player numbers from the server.** PC controllers appear first in the lobby as "PC" tiles and phones are usually numbered after them, so with three controllers on the PC the first phone is player 4. On Windows an Xbox pad shows the number Windows gave it, which is what Xbox-controller games use; for PlayStation-style pads and on Linux the number is a best guess. A phone keeps its number while it stays on its slot, even when a PC controller comes or goes. PlayStation-style pads carry a small "PS" mark.
+- Eight player colours, one per slot.
+- **Protocol:** new `host_info` event with the player limit, the PC controllers (0 to 8), the pad type and the player number (`display`) of every slot. `controller_assigned` now includes `pad_type` and `display`, and `/status` reports the same fields. See `docs/protocol.md`.
+- README sections "Mixing PC controllers and phones" and "Game compatibility", with a worked example.
+
+### Changed
+
+- Linux creates up to eight Xbox-style pads, with no cap from the system.
+- Player numbers in the lobby and on the phone now count PC controllers first. Slot numbers in the protocol are unchanged.
+- Moving to another slot in Settings unplugs the old Xbox pad before the new one is made, so the phone keeps an Xbox pad and its Xbox slot instead of turning into a PlayStation-style pad.
+- Invalid `OWC_PAD_TYPE`, `OWC_MAX_PLAYERS` or `OWC_PC_CONTROLLERS` values now stop the server with a clear message instead of being ignored or falling back to demo mode.
+- Linux no longer counts Steam Input's virtual gamepads as controllers on the PC.
+- The slot picker in the phone's settings shows eight slots.
+
 ## [2.0.0] - 2026-12-01
 
 The modernization release. Open Web Controller grows from a Windows-only D-pad and one stick into a full Xbox-style gamepad that installs like an app with no certificate setup, runs on Linux too, and starts with one double-click.
@@ -67,5 +91,6 @@ Development from December 2025 to April 2026 was not versioned. In short:
 - HTTPS with an auto-generated self-signed certificate, optional mkcert setup page.
 - Installable PWA with offline page, wake lock and haptic feedback.
 
-[Unreleased]: https://github.com/ToTt0G/open-web-controller/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/ToTt0G/open-web-controller/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/ToTt0G/open-web-controller/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/ToTt0G/open-web-controller/releases/tag/v2.0.0

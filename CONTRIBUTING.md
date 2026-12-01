@@ -33,6 +33,7 @@ Handy flags while developing:
 | `--tls http` | Plain HTTP, no certificate download, nothing to trust |
 | `--no-open` | Don't pop a browser tab on every restart |
 | `--port 5050` | Run next to another instance |
+| `--pc-controllers 3` | Pretend three controllers are plugged into the PC, to see how the lobby numbers phones after them |
 
 Run `python app.py --help` for the full list.
 

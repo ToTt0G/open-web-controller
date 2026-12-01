@@ -99,10 +99,146 @@
     // Players: a tile per slot. Lit when someone is in, flashes on their input.
     // ------------------------------------------------------------------
 
-    const players = {};
-    for (let n = 1; n <= 4; n += 1) {
-        const el = $('#player-' + n);
-        players[n] = { el, glow: $('.player-glow', el), shared: $('[data-role="shared"]', el), count: 0, energy: 0, shown: 0 };
+    const SLOT_LIMIT = 8;
+    const PC_LIMIT = 8;        // PC controllers the server counts at most (it clamps too)      // the most phone slots any server offers (and the number of player colours)
+    const PS_TIP = 'PlayStation-style pad. Steam and most modern games see it; older Xbox-only games see at most 4 controllers.';
+
+    const list = $('#players');
+    const host = {
+        max: clamp(Math.floor(Number(list.dataset.max)) || SLOT_LIMIT, 1, SLOT_LIMIT),
+        pc: 0,                 // controllers plugged into the PC: listed first, phones are numbered after them
+        pcNames: [],
+        padTypes: {},          // slot -> 'xbox' | 'ds4' | ... for the live pads
+        display: {},           // slot -> player number from the server (live slots; newer servers)
+    };
+
+    /** Player number for a phone slot: the server's number while the slot is live (it follows the
+     *  game's Xbox order on Windows and stays put when PC controllers come and go), otherwise the
+     *  PC controllers plus the slot, moved past any number a live slot already shows. */
+    function numberOf(n) {
+        const d = Math.floor(Number(host.display[n]));
+        if (d >= 1) return d;
+        const used = new Set();
+        for (let i = 1; i <= host.max; i += 1) {
+            const v = Math.floor(Number(host.display[i]));
+            if (v >= 1) used.add(v);
+        }
+        let k = host.pc + n;
+        while (used.has(k)) k += 1;
+        return k;
+    }
+    let players = {};          // slot -> tile state
+    let occupancy = {};        // slot -> phones on it, as last reported
+
+    function make(tag, className, text) {
+        const el = document.createElement(tag);
+        if (className) el.className = className;
+        if (text !== undefined) el.textContent = text;
+        el.setAttribute('aria-hidden', 'true');
+        return el;
+    }
+
+    function tile(number) {
+        const el = document.createElement('li');
+        el.className = number > 9 ? 'player is-wide' : 'player';
+        return el;
+    }
+
+    /** (Re)builds the tiles. Only runs when the layout itself changes, never for joins or input. */
+    function build() {
+        const frag = document.createDocumentFragment();
+        const next = {};
+        for (let i = 1; i <= host.pc; i += 1) {
+            const el = tile(i);
+            const name = typeof host.pcNames[i - 1] === 'string' ? host.pcNames[i - 1] : '';
+            el.classList.add('is-pc');
+            el.setAttribute('aria-label', `Player ${i}, controller on the PC`);
+            el.title = name || 'Controller connected to the PC';
+            el.append(make('b', '', String(i)), make('span', 'player-tag', 'PC'));
+            frag.appendChild(el);
+        }
+        for (let n = 1; n <= host.max; n += 1) {
+            const number = numberOf(n);
+            const el = tile(number);
+            const old = players[n];
+            el.dataset.slot = String(n);
+            const glow = make('span', 'player-glow');
+            const shared = make('span', 'player-shared');
+            const tag = make('span', 'player-tag', 'PS');
+            const num = make('b', '', String(number));
+            el.append(glow, num, shared, tag);
+            frag.appendChild(el);
+            next[n] = { el, glow, num, shared, tag, number, count: -1, energy: old ? old.energy : 0, shown: -1 };
+        }
+        const total = host.pc + host.max;
+        list.style.setProperty('--cols', String(total <= 4 ? total : Math.max(4, Math.ceil(total / 2))));
+        list.replaceChildren(frag);
+        players = next;
+        renderPlayers(false);
+        schedule();
+    }
+
+    function renderPlayers(animate) {
+        for (let n = 1; n <= host.max; n += 1) {
+            const p = players[n];
+            const count = occupancy[n] || 0;
+            const ps = count > 0 && host.padTypes[n] === 'ds4';
+            if (p.tag.hidden !== !ps) {
+                p.tag.hidden = !ps;
+                if (ps) p.el.title = PS_TIP;
+                else p.el.removeAttribute('title');
+            }
+            const number = numberOf(n);
+            const renumber = number !== p.number;
+            if (renumber) {
+                p.number = number;
+                p.num.textContent = String(number);
+                p.el.classList.toggle('is-wide', number > 9);
+            }
+            if (count === p.count && !renumber) continue;
+            const joined = animate && count > 0 && p.count === 0;
+            p.count = count;
+            p.el.classList.toggle('is-on', count > 0);
+            p.el.setAttribute('aria-label', `Player ${number}, ${count === 0 ? 'waiting' : count === 1 ? 'connected' : count + ' phones sharing'}`);
+            p.shared.hidden = count < 2;
+            p.shared.textContent = '×' + count;
+            if (count === 0 && p.energy > 0) { p.energy = 0; schedule(); }
+            if (joined) {
+                p.el.classList.remove('just-joined');
+                void p.el.offsetWidth;
+                p.el.classList.add('just-joined');
+                p.energy = 1;
+                schedule();
+            }
+        }
+    }
+
+    /** `server_info`, `host_info` (newer servers) and /status all land here; every field is optional. */
+    function applyHostInfo(info) {
+        if (!info || typeof info !== 'object') return;
+        let layout = false;
+        const max = Math.floor(Number(info.players_max));
+        if (max >= 1 && max <= SLOT_LIMIT && max !== host.max) { host.max = max; layout = true; }
+        if (info.pc_controllers !== undefined) {
+            const pc = clamp(Math.floor(Number(info.pc_controllers)) || 0, 0, PC_LIMIT);
+            if (pc !== host.pc) { host.pc = pc; layout = true; }
+        }
+        if (Array.isArray(info.pc_controller_names)) {
+            const names = info.pc_controller_names.slice(0, 8);
+            if (names.join('\n') !== host.pcNames.join('\n')) { host.pcNames = names; layout = layout || host.pc > 0; }
+        }
+        if (info.pad_types && typeof info.pad_types === 'object') {
+            const types = {};
+            for (let n = 1; n <= SLOT_LIMIT; n += 1) types[n] = info.pad_types[n] !== undefined ? info.pad_types[n] : info.pad_types[String(n)];
+            host.padTypes = types;
+        }
+        if (info.display && typeof info.display === 'object') {
+            const shown = {};
+            for (let n = 1; n <= SLOT_LIMIT; n += 1) shown[n] = info.display[n] !== undefined ? info.display[n] : info.display[String(n)];
+            host.display = shown;
+        }
+        if (layout) build();
+        else renderPlayers(true);
     }
 
     let raf = 0;
@@ -117,7 +253,7 @@
         const dt = lastFrame ? Math.min(64, t - lastFrame) : 16;
         lastFrame = t;
         let busy = false;
-        for (let n = 1; n <= 4; n += 1) {
+        for (let n = 1; n <= host.max; n += 1) {
             const p = players[n];
             if (p.energy !== p.shown) {
                 p.shown = p.energy;
@@ -148,10 +284,11 @@
     }
 
     function normaliseStatus(status) {
-        const out = { 1: 0, 2: 0, 3: 0, 4: 0 };
+        const out = {};
         if (!status || typeof status !== 'object') return out;
         const src = status.controllers && typeof status.controllers === 'object' ? status.controllers : status;
-        for (let n = 1; n <= 4; n += 1) {
+        for (let n = 1; n <= SLOT_LIMIT; n += 1) {
+            out[n] = 0;
             const v = src[n] !== undefined ? src[n] : src[String(n)];
             if (typeof v === 'number') out[n] = v;
             else if (typeof v === 'boolean') out[n] = v ? 1 : 0;
@@ -167,26 +304,8 @@
     }
 
     function onStatus(status) {
-        const occ = normaliseStatus(status);
-        for (let n = 1; n <= 4; n += 1) {
-            const p = players[n];
-            const count = occ[n];
-            if (count === p.count) continue;
-            const joined = count > 0 && p.count === 0;
-            p.count = count;
-            p.el.classList.toggle('is-on', count > 0);
-            p.el.setAttribute('aria-label', `Player ${n}, ${count === 0 ? 'waiting' : count === 1 ? 'connected' : count + ' phones sharing'}`);
-            p.shared.hidden = count < 2;
-            p.shared.textContent = '×' + count;
-            if (count === 0 && p.energy > 0) { p.energy = 0; schedule(); }
-            if (joined) {
-                p.el.classList.remove('just-joined');
-                void p.el.offsetWidth;
-                p.el.classList.add('just-joined');
-                p.energy = 1;
-                schedule();
-            }
-        }
+        occupancy = normaliseStatus(status);
+        renderPlayers(true);
     }
 
     // ------------------------------------------------------------------
@@ -226,16 +345,24 @@
         socket.on('controller_status', onStatus);
         socket.on('controller_input', onInput);
         socket.on('server_info', (info) => {
-            if (info && typeof info === 'object') chipDemo.hidden = info.backend !== 'demo';
+            if (!info || typeof info !== 'object') return;
+            chipDemo.hidden = info.backend !== 'demo';
+            applyHostInfo(info);
         });
+        // Newer servers only. Without it the lobby just shows the phone slots, numbered from 1.
+        socket.on('host_info', (info) => { hostKnown = true; applyHostInfo(info); });
     } else {
         setLive('wait');
         liveText.textContent = 'Reload this page';
     }
 
-    // Until the first status arrives, also ask /status so the demo chip is right on old servers.
+    // Until the socket has spoken, also ask /status, so the demo chip and the tiles are right
+    // straight away (and on servers that never send the newer events).
+    let hostKnown = false;
     fetch('/status').then((r) => (r.ok ? r.json() : null)).then((s) => {
-        if (s && s.backend === 'demo') chipDemo.hidden = false;
+        if (!s) return;
+        if (s.backend === 'demo') chipDemo.hidden = false;
+        if (!hostKnown) applyHostInfo(s);
     }).catch(() => { /* optional */ });
 
     // ------------------------------------------------------------------
@@ -286,5 +413,5 @@
         });
     }
 
-    onStatus(null);
+    build();
 })();

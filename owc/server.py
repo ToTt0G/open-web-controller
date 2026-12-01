@@ -8,14 +8,18 @@ client -> server
                        | {type:'batch', inputs:[<up to 16 of the above>]}  (applied in order; one
                          backend update, plus one extra per repeated edge of the same button)
     connect auth       {device: <stable per-device id>, slot: <last slot>}  (optional; reclaims own pad)
-    select_controller  {controller: 1..4}
+    select_controller  {controller: 1..players_max}
     ping               (ack) -> {t: server_time_ms}
     join_lobby         (lobby only)
 
 server -> client
     server_info          {version, backend, players_max}
-    controller_assigned  {controller, success, auto_assigned?, backend, error?}
-    controller_status    {"1": n_clients, "2": n, "3": n, "4": n}   (plain ints per slot)
+    host_info            {players_max, pc_controllers (0..8), pc_controller_names:[str],
+                          pad_types:{"1": "xbox"|"ds4"|"uinput"|"demo"|null, ...},
+                          display:{"1": <player number shown for that slot>|null, ...}}  (on connect,
+                         to everyone incl. lobby; again whenever any of it changes)
+    controller_assigned  {controller, success, auto_assigned?, backend, pad_type, display, error?}
+    controller_status    {"1": n_clients, ..., "<players_max>": n}   (plain ints per slot)
     client_count         int (number of connected phones, lobby screens excluded)
     rumble               {controller, large, small}  (only to the phones on that slot)
     resync               (no payload) the input lease released this phone's held inputs after a
@@ -39,13 +43,22 @@ from flask import Flask, jsonify, render_template, request, send_file, send_from
 from flask_socketio import SocketIO, join_room
 
 from . import __version__
-from .backends import BUTTONS, Backend, BackendError, DemoBackend, Pad, PadState
+from .backends import BUTTONS, Backend, BackendError, DemoBackend, Pad, PadState, make_host_detector
 from .net import get_local_ip, get_mkcert_ca_path
 
 log = logging.getLogger("owc")
 
-MAX_PLAYERS = 4
+MAX_PLAYERS = 8  # upper bound and default for phone slots (--max-players 1..8)
+MAX_PC_CONTROLLERS = 8  # PC controllers counted before the phones (override, env and detection)
+
+
+def clamp_pc(n) -> int:
+    try:
+        return max(0, min(MAX_PC_CONTROLLERS, int(n)))
+    except (TypeError, ValueError):
+        return 0
 SLOTS = range(1, MAX_PLAYERS + 1)
+HOST_POLL_INTERVAL = 3.0  # s between checks for controllers attached to the host PC
 
 
 def resource_dir() -> str:
@@ -116,7 +129,7 @@ def sanitize_input(data) -> dict | None:
     return _sanitize_one(data)
 
 
-def parse_slot(data) -> int | None:
+def parse_slot(data, max_players: int = MAX_PLAYERS) -> int | None:
     raw = data.get("controller") if isinstance(data, dict) else data
     if isinstance(raw, bool):
         return None
@@ -124,7 +137,7 @@ def parse_slot(data) -> int | None:
         raw = int(raw.strip())
     if isinstance(raw, float) and raw.is_integer():
         raw = int(raw)
-    if isinstance(raw, int) and 1 <= raw <= MAX_PLAYERS:
+    if isinstance(raw, int) and 1 <= raw <= max_players:
         return raw
     return None
 
@@ -153,14 +166,19 @@ class ControllerHub:
     AXES = ("lx", "ly", "rx", "ry", "lt", "rt")
     MAX_DEVICES = 256
 
-    def __init__(self, backend: Backend, on_rumble=None, on_slot_empty=None):
+    def __init__(self, backend: Backend, on_rumble=None, on_slot_empty=None, max_players: int = MAX_PLAYERS,
+                 pc_count=None):
+        if not 1 <= max_players <= MAX_PLAYERS:
+            raise ValueError(f"max_players must be 1..{MAX_PLAYERS}")
+        self.max_players = max_players
+        self.slots = range(1, max_players + 1)
         self.backend = backend
         self.on_rumble = on_rumble
         self.on_slot_empty = on_slot_empty
         self.lock = threading.RLock()
-        self.slot_locks = {n: threading.RLock() for n in SLOTS}
+        self.slot_locks = {n: threading.RLock() for n in self.slots}
         self.assign: dict[str, int] = {}
-        self.members: dict[int, tuple] = {n: () for n in SLOTS}
+        self.members: dict[int, tuple] = {n: () for n in self.slots}
         self.inputs: dict[str, ClientInput] = {}
         self.pads: dict[int, Pad] = {}
         self.applied: dict[int, PadState] = {}
@@ -175,6 +193,10 @@ class ControllerHub:
         # sids whose held inputs were released by the input lease; their next message triggers `resync`
         self.expired: set[str] = set()
         self.shutting_down = False  # set by close_all(): no new pads, assignments or inputs
+        # Player number shown for each slot (see _number). Set when the slot's pad is created and kept
+        # until the pad closes, so PC controllers coming and going never renumber live players.
+        self.display: dict[int, int] = {}
+        self.pc_count = pc_count or (lambda: 0)  # () -> controllers attached to the PC right now
 
     MAX_REMOVED = 4096
 
@@ -183,7 +205,39 @@ class ControllerHub:
         return list(self.members.get(slot, ()))
 
     def status(self) -> dict:
-        return {str(n): len(self.members[n]) for n in SLOTS}
+        return {str(n): len(self.members[n]) for n in self.slots}
+
+    def pad_type(self, slot: int | None) -> str | None:
+        pad = self.pads.get(slot) if slot is not None else None
+        return None if pad is None else getattr(pad, "pad_type", self.backend.name)
+
+    def pad_types(self) -> dict:
+        pads = dict(self.pads)  # snapshot; never blocks on a slot lock
+        return {str(n): (getattr(pads[n], "pad_type", self.backend.name) if n in pads else None)
+                for n in self.slots}
+
+    def displays(self) -> dict:
+        shown = dict(self.display)
+        return {str(n): shown.get(n) for n in self.slots}
+
+    def _number(self, slot: int, pad) -> None:
+        """Pick the player number shown for a new pad. An Xbox 360 pad whose XInput user index is
+        known shows index + 1 (what XInput games call it). Otherwise: the PC controllers present
+        now, plus the live phone slots below this one, plus one, bumped past numbers in use."""
+        idx = getattr(pad, "xinput_index", None)
+        try:
+            pc = clamp_pc(self.pc_count())
+        except Exception:
+            pc = 0
+        with self.lock:
+            taken = {d for n, d in self.display.items() if n != slot}
+            if isinstance(idx, int) and 0 <= idx < 4:
+                self.display[slot] = idx + 1
+                return
+            d = pc + sum(1 for n in self.display if n < slot) + 1
+            while d in taken:
+                d += 1
+            self.display[slot] = d
 
     def _occupants(self, slot: int) -> set[str]:
         """Members plus sids with a pending (not yet committed) reservation. Caller holds self.lock."""
@@ -191,7 +245,7 @@ class ControllerHub:
 
     def next_free_slot(self) -> int:
         with self.lock:
-            return min(SLOTS, key=lambda n: (len(self._occupants(n)), n))
+            return min(self.slots, key=lambda n: (len(self._occupants(n)), n))
 
     def holding(self, sid: str) -> bool:
         ci = self.inputs.get(sid)
@@ -205,7 +259,8 @@ class ControllerHub:
         if slot in self.pads:
             return True
         try:
-            self.pads[slot] = self.backend.open(slot, self.on_rumble)
+            self.pads[slot] = pad = self.backend.open(slot, self.on_rumble)
+            self._number(slot, pad)
             self.applied.pop(slot, None)
             self.errors.pop(slot, None)
             log.info("  + virtual controller %d connected (%s)", slot, self.backend.name)
@@ -218,6 +273,8 @@ class ControllerHub:
     def _close_pad(self, slot: int) -> None:
         pad = self.pads.pop(slot, None)
         self.applied.pop(slot, None)
+        with self.lock:
+            self.display.pop(slot, None)
         if pad is not None:
             try:
                 pad.close()
@@ -306,6 +363,7 @@ class ControllerHub:
             self.reserved[sid] = slot
         old = None
         committed = False
+        vacated = self._vacate(sid, slot)
         try:
             with self.slot_locks[slot]:
                 if not self._ensure_pad(slot):  # driver I/O under the slot lock only
@@ -334,9 +392,44 @@ class ControllerHub:
                     del self.reserved[sid]
             if not committed:
                 self._settle(slot)  # unplug a pad nobody ended up on (no-op if others use it)
-        if old is not None and old != slot:
+                if vacated is not None:
+                    self._return_to(sid, vacated)
+        if vacated is not None:
+            self._settle(vacated)
+        elif old is not None and old != slot:
             self._settle(old)
         return slot, True
+
+    def _vacate(self, sid: str, slot: int) -> int | None:
+        """Moving to another slot while alone on an Xbox 360 pad: unplug that pad first, so the new
+        pad's type and XInput index are chosen with the index it held free (else the mover's own
+        outgoing pad makes the new one a DualShock 4 and leaves its XInput index unused). Returns the
+        vacated slot (sid is detached from it), or None if nothing was done."""
+        old = self.assign.get(sid)
+        if old is None or old == slot or getattr(self.pads.get(old), "pad_type", None) != "xbox":
+            return None
+        with self.slot_locks[old]:
+            with self.lock:
+                if (self.assign.get(sid) != old or self.members[old] != (sid,) or sid in self.removed
+                        or old in self.reserved.values()):
+                    return None
+                del self.assign[sid]
+                self.members[old] = ()
+                self.inputs[sid] = ClientInput()
+            self._close_pad(old)
+        return old
+
+    def _return_to(self, sid: str, old: int) -> None:
+        """Roll back a failed move after _vacate: put sid back on its old slot with a new pad."""
+        with self.slot_locks[old]:
+            with self.lock:
+                if sid in self.removed or sid in self.assign or self.shutting_down:
+                    return
+                self.assign[sid] = old
+                self.members[old] = (*self.members[old], sid)
+                self.inputs[sid] = ClientInput()
+                self._stamp(sid)
+            self._ensure_pad(old)  # if this fails too, the next input retries it
 
     def remove_client(self, sid: str) -> int | None:
         with self.lock:
@@ -475,7 +568,7 @@ class ControllerHub:
 
     def close_all(self) -> None:
         self.shutting_down = True  # before closing: a live phone must not re-create a pad
-        for slot in SLOTS:
+        for slot in self.slots:
             with self.slot_locks[slot]:
                 self._close_pad(slot)
 
@@ -651,8 +744,15 @@ PONG_GRACE = 1.0  # s a heartbeat may stay unanswered before the connection coun
 def create_app(backend: Backend | None = None, *, port: int = 5000, https: bool = False,
                public_ip: str | None = None, join_url: str | None = None,
                fallback_url: str | None = None, tls_mode: str | None = None,
-               input_lease: float | None = INPUT_LEASE) -> tuple[Flask, SocketIO]:
+               input_lease: float | None = INPUT_LEASE, max_players: int = MAX_PLAYERS,
+               pc_controllers: int | None = None, host_detector=None,
+               host_poll: float | None = HOST_POLL_INTERVAL) -> tuple[Flask, SocketIO]:
     """Build the app. `join_url`/`fallback_url`/`tls_mode` come from net.plan_tls (see cli).
+
+    `max_players`: phone slots (1..8). `pc_controllers`: fixed number of controllers attached to the
+    host PC (overrides detection). `host_detector`: () -> list of names of host-attached controllers
+    that are not ours (default: backends.make_host_detector). It runs every `host_poll` s on a daemon
+    thread started with the first connection, never on the input path; None/0 disables polling.
 
     `input_lease`: silent-network-loss protection. A phone that holds a button/stick and then
     vanishes (Wi-Fi drop, phone locked) would otherwise keep it held until Engine.IO notices
@@ -685,7 +785,7 @@ def create_app(backend: Backend | None = None, *, port: int = 5000, https: bool 
 
     fanout = LobbyFanout(lambda slot, clean: socketio.emit("controller_input", {"controller": slot, "input": clean},
                                                            to="lobby"))
-    hub = ControllerHub(backend, on_rumble=emit_rumble, on_slot_empty=fanout.invalidate)
+    hub = ControllerHub(backend, on_rumble=emit_rumble, on_slot_empty=fanout.invalidate, max_players=max_players)
     app.extensions["owc_lobby_fanout"] = fanout
     app.extensions["owc_hub"] = hub
     app.extensions["owc_backend"] = backend
@@ -725,9 +825,76 @@ def create_app(backend: Backend | None = None, *, port: int = 5000, https: bool 
         resp.headers["Cache-Control"] = "no-store"
         return resp
 
+    # ------------------------------------------------------------ host info (PC controllers, pad types)
+    if host_detector is None and pc_controllers is None:
+        host_detector = make_host_detector(backend)
+    if pc_controllers is not None:
+        pc_controllers = clamp_pc(pc_controllers)
+    host = {"names": ["PC controller"] * pc_controllers if pc_controllers is not None else [],
+            "sent": None}
+    host_lock = threading.Lock()
+    emit_lock = threading.Lock()  # host_info: compare + store + emit as one step (emit only queues)
+    hub.pc_count = lambda: len(host["names"])
+
+    def poll_host() -> bool:
+        """Re-detect host-attached controllers. Returns True if the list changed."""
+        if pc_controllers is not None or host_detector is None:
+            return False
+        try:
+            names = [str(n) for n in host_detector()][:MAX_PC_CONTROLLERS]
+        except Exception as e:
+            log.debug("  host controller detection failed: %r", e)
+            return False
+        with host_lock:
+            changed = names != host["names"]
+            host["names"] = names
+        if changed:
+            log.info("  controllers attached to this PC: %d", len(names))
+        return changed
+
+    def host_info() -> dict:
+        names = list(host["names"])
+        return {"players_max": hub.max_players, "pc_controllers": len(names),
+                "pc_controller_names": names, "pad_types": hub.pad_types(), "display": hub.displays()}
+
+    def emit_host_info(force_to: str | None = None) -> None:
+        """Send host_info to `force_to`, and to everyone if it changed since the last broadcast.
+        Serialized, so two threads can never deliver their payloads in the opposite order."""
+        with emit_lock:
+            info = host_info()
+            changed = info != host["sent"]
+            host["sent"] = info
+            if changed:
+                socketio.emit("host_info", info)
+            elif force_to is not None:
+                socketio.emit("host_info", info, to=force_to)
+
+    app.extensions["owc_poll_host"] = lambda: (poll_host(), emit_host_info())
+    poller: list = []
+
+    def start_host_poller() -> None:
+        if poller or not host_poll or pc_controllers is not None or host_detector is None:
+            return
+        with host_lock:
+            if poller:
+                return
+
+            def loop():
+                while True:
+                    time.sleep(host_poll)
+                    try:
+                        poll_host()
+                        emit_host_info()  # also catches pad changes made outside connect/select
+                    except Exception as e:  # pragma: no cover
+                        log.warning("  host poll failed: %r", e)
+
+            poller.append(threading.Thread(target=loop, name="owc-host-poll", daemon=True))
+            poller[0].start()
+
     def broadcast_status() -> None:
         socketio.emit("controller_status", hub.status())
         socketio.emit("client_count", len(players))
+        emit_host_info()
 
     # ------------------------------------------------------------ routes
     @app.route("/")
@@ -754,7 +921,7 @@ def create_app(backend: Backend | None = None, *, port: int = 5000, https: bool 
             "controller_connected": bool(hub.pads),
             "controllers": hub.status(),
             "clients": len(players),
-            "players_max": MAX_PLAYERS,
+            **host_info(),
             **connection_info(),
         })
 
@@ -886,16 +1053,21 @@ def create_app(backend: Backend | None = None, *, port: int = 5000, https: bool 
         auto-assigned the least-used slot."""
         sid = request.sid
         socketio.emit("server_info", {"version": __version__, "backend": backend.name,
-                                      "players_max": MAX_PLAYERS}, to=sid)
+                                      "players_max": hub.max_players}, to=sid)
+        if not poller and host["sent"] is None:
+            poll_host()  # first connection: detect before the first host_info
+        start_host_poller()
         if request.args.get("type") == "lobby":
             lobbies.add(sid)
+            emit_host_info(force_to=sid)
             return
+        emit_host_info(force_to=sid)
         players.add(sid)
         start_sweeper()
         device = auth.get("device") if isinstance(auth, dict) else None
         if not (isinstance(device, str) and 0 < len(device) <= 64):
             device = None
-        wanted = parse_slot(auth.get("slot")) if isinstance(auth, dict) else None
+        wanted = parse_slot(auth.get("slot"), hub.max_players) if isinstance(auth, dict) else None
         stale = hub.bind_device(sid, device)
         replaced = None
         if stale is not None:  # same phone reconnected before its old socket timed out
@@ -916,7 +1088,8 @@ def create_app(backend: Backend | None = None, *, port: int = 5000, https: bool 
             hub.remove_client(sid)
             broadcast_status()
             return
-        reply = {"controller": slot, "success": ok, "auto_assigned": True, "backend": backend.name}
+        reply = {"controller": slot, "success": ok, "auto_assigned": True, "backend": backend.name,
+                 "pad_type": hub.pad_type(slot), "display": hub.display.get(slot)}
         if not ok:
             reply["error"] = hub.errors.get(slot, "")
         socketio.emit("controller_assigned", reply, to=sid)
@@ -939,18 +1112,20 @@ def create_app(backend: Backend | None = None, *, port: int = 5000, https: bool 
         join_room("lobby")
         socketio.emit("controller_status", hub.status(), to=request.sid)
         socketio.emit("client_count", len(players), to=request.sid)
+        emit_host_info(force_to=request.sid)
 
     @socketio.on("select_controller")
     def on_select(data=None):
         sid = request.sid
         if sid not in players:
             return
-        slot = parse_slot(data)
+        slot = parse_slot(data, hub.max_players)
         if slot is None:  # invalid request: keep the current slot and tell the client
             current = hub.assign.get(sid)
             socketio.emit("controller_assigned", {
                 "controller": current, "success": False, "backend": backend.name,
-                "error": "invalid controller number (expected 1-4)",
+                "pad_type": hub.pad_type(current), "display": hub.display.get(current),
+                "error": f"invalid controller number (expected 1-{hub.max_players})",
             }, to=sid)
             return
         slot, ok = hub.assign_client(sid, slot)
@@ -958,7 +1133,8 @@ def create_app(backend: Backend | None = None, *, port: int = 5000, https: bool 
             hub.remove_client(sid)
             broadcast_status()
             return
-        reply = {"controller": slot, "success": ok, "backend": backend.name}
+        reply = {"controller": slot, "success": ok, "backend": backend.name, "pad_type": hub.pad_type(slot),
+                 "display": hub.display.get(slot)}
         if not ok:
             reply["error"] = hub.errors.get(slot, "")
         socketio.emit("controller_assigned", reply, to=sid)
