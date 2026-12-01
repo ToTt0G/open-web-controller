@@ -1,0 +1,26 @@
+{
+  "description": "Use your phone as an Xbox controller for PC. Scan a QR code and up to 4 phones become virtual gamepads for couch co-op over Wi-Fi. No app, no certificates: an installable PWA with dual sticks, analog triggers, gyro aim and rumble. Windows (ViGEm) and Linux (uinput). Open source.",
+  "homepage": "",
+  "topics": [
+    "gamepad",
+    "virtual-gamepad",
+    "xbox-controller",
+    "game-controller",
+    "phone-controller",
+    "controller",
+    "couch-coop",
+    "local-multiplayer",
+    "vigem",
+    "vigembus",
+    "uinput",
+    "pwa",
+    "socket-io",
+    "flask",
+    "python",
+    "websocket",
+    "gaming",
+    "windows",
+    "linux",
+    "xinput"
+  ]
+}

@@ -1,0 +1,44 @@
+name: Feature request
+description: Suggest something that would make couch co-op with phones better.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the situation, not the solution. Which game, how many players, what got in the way?
+      placeholder: "In racing games I want to steer by tilting the phone, but gyro currently only drives the right stick."
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds you've tried
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Controller UI (phone)
+        - Lobby (TV screen)
+        - Server / protocol
+        - Windows backend (ViGEm)
+        - Linux backend (uinput)
+        - Setup, HTTPS and PWA install
+        - Docs
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I'd be willing to open a pull request for this.
