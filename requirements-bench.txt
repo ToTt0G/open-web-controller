@@ -1,0 +1,5 @@
+# Benchmark / perf-test extras (python -m bench.run, pytest -m perf)
+-r requirements.txt
+aiohttp>=3.9
+psutil>=5.9
+pytest>=7

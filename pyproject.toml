@@ -1,0 +1,81 @@
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[project]
+name = "open-web-controller"
+version = "2.0.0"
+description = "Turn any phone into a virtual Xbox controller for your PC - no app install, just scan a QR code. Couch co-op for up to 4 players."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+authors = [{ name = "ToTt0G" }]
+keywords = [
+    "virtual gamepad", "xbox controller", "phone controller", "gamepad", "couch co-op",
+    "local multiplayer", "vigem", "vgamepad", "uinput", "evdev", "pwa", "flask", "socketio",
+    "remote play", "touch controller",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Web Environment",
+    "Framework :: Flask",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Games/Entertainment",
+    "Topic :: System :: Hardware :: Universal Serial Bus (USB) :: Human Interface Device (HID)",
+]
+dependencies = [
+    "flask>=2.2",
+    "flask-socketio>=5.3",
+    "simple-websocket>=1.0",
+    "cryptography>=3.4",
+    "qrcode>=7.0",
+    "pillow>=9.0",
+    "vgamepad>=0.2.0; sys_platform == 'win32'",
+    # evdev (Linux gamepad driver) is NOT a core dependency: PyPI ships it only as source, so it
+    # needs gcc + python3-dev to build and would break `pipx install` on stock distros. Without it
+    # the app starts in demo mode. Install with the `linux` extra or `pipx inject ... evdev`.
+]
+
+[project.optional-dependencies]
+windows = ["vgamepad>=0.2.0"]
+linux = ["evdev>=1.6"]
+dev = ["pytest>=7", "ruff>=0.5"]
+bench = ["aiohttp>=3.9", "psutil>=5.9"]
+
+[project.scripts]
+owc = "owc.cli:main"
+open-web-controller = "owc.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/ToTt0G/open-web-controller"
+Issues = "https://github.com/ToTt0G/open-web-controller/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["owc"]
+
+# Ship the UI inside the package so `pipx install` / `uvx` work.
+[tool.hatch.build.targets.wheel.force-include]
+"templates" = "owc/templates"
+"static" = "owc/static"
+
+[tool.hatch.build.targets.sdist]
+include = ["owc", "templates", "static", "tests", "app.py", "README.md", "LICENSE", "requirements*.txt"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+extend-exclude = ["promo", "static", "templates"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not perf'"
+markers = ["perf: real-socket latency benchmarks (slow; run with -m perf)"]

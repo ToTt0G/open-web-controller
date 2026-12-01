@@ -52,3 +52,8 @@ instance/
 htmlcov/
 .tox/
 .nox/
+
+# Open Web Controller
+.pytest_cache/
+.ruff_cache/
+.firewall-hint-shown
