@@ -1,0 +1,173 @@
+<!doctype html>
+<!--
+  Source for docs/media/social-preview.png (GitHub social card, 1280x640).
+  Re-render from the repo root with a headless Chromium, for example:
+
+    chromium --headless --hide-scrollbars --force-device-scale-factor=1 \
+      --window-size=1280,640 --screenshot=docs/media/social-preview.png \
+      docs/media/social-preview.html
+
+  Tokens and type follow docs/brand.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open Web Controller social card</title>
+<style>
+  @font-face { font-family: "Unbounded"; src: url("../../static/vendor/fonts/unbounded-latin.woff2") format("woff2"); font-weight: 200 900; }
+  @font-face { font-family: "Figtree"; src: url("../../static/vendor/fonts/figtree-latin.woff2") format("woff2"); font-weight: 300 900; }
+  @font-face { font-family: "JetBrains Mono"; src: url("../../static/vendor/fonts/jetbrains-mono-latin.woff2") format("woff2"); font-weight: 100 800; }
+
+  :root {
+    --ink-950: #07090D; --ink-900: #0D1017; --ink-800: #151A24; --ink-700: #1E2533; --ink-600: #2B3446;
+    --fog-400: #8A94A8; --fog-200: #C9D1E0; --snow: #F4F6FB; --volt: #D4FF3A;
+    --p1: #3B8BFF; --p2: #FF4D8D; --p3: #1FD6B4; --p4: #FF9A2E;
+    --a: #5BE37D; --b: #FF5A5F; --x: #4DA3FF; --y: #FFD23F;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 640px; overflow: hidden; background: var(--ink-900); }
+  body {
+    position: relative;
+    font-family: "Figtree", system-ui, sans-serif;
+    color: var(--snow);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Surface: dot grid, vignette, player-colour glow rising from the bottom edge */
+  .grid {
+    position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(255,255,255,.055) 1px, transparent 1.4px);
+    background-size: 24px 24px;
+    -webkit-mask-image: radial-gradient(120% 100% at 70% 50%, #000 30%, transparent 85%);
+  }
+  .glow {
+    position: absolute; left: 520px; right: -120px; bottom: -330px; height: 620px;
+    background: radial-gradient(closest-side, rgba(59,139,255,.34), rgba(59,139,255,.10) 55%, transparent 75%);
+  }
+  .vignette {
+    position: absolute; inset: 0;
+    background: radial-gradient(140% 120% at 50% 40%, transparent 55%, var(--ink-950) 100%);
+  }
+
+  /* Copy column */
+  .copy { position: absolute; left: 80px; top: 0; bottom: 0; width: 600px; display: flex; flex-direction: column; justify-content: center; }
+  .lockup { display: flex; align-items: center; gap: 16px; margin-bottom: 34px; }
+  .lockup svg { width: 44px; height: 44px; }
+  .lockup span { font-family: "Unbounded"; font-weight: 800; font-size: 22px; letter-spacing: -.02em; color: var(--snow); }
+  h1 {
+    font-family: "Unbounded"; font-weight: 700; font-size: 74px; line-height: 1.03; letter-spacing: -.035em;
+    color: var(--snow);
+  }
+  .tagline { margin-top: 26px; font-size: 31px; font-weight: 600; color: var(--fog-200); letter-spacing: -.01em; }
+  .facts { margin-top: 34px; display: flex; flex-wrap: nowrap; gap: 8px; }
+  .facts span {
+    font-size: 14px; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; color: var(--fog-200); white-space: nowrap;
+    padding: 9px 13px; border-radius: 999px; background: var(--ink-800); border: 1px solid var(--ink-600);
+  }
+  .url { margin-top: 40px; font-family: "JetBrains Mono"; font-weight: 500; font-size: 19px; color: var(--fog-400); }
+  .url b { color: var(--snow); font-weight: 600; }
+
+  /* Phones */
+  .stage { position: absolute; left: 644px; top: 0; width: 620px; height: 640px; }
+  .phone {
+    position: absolute; width: 520px; height: 252px; border-radius: 40px;
+    background: #10141C; border: 2px solid var(--ink-600);
+  }
+  .ghost { background: #0F131B; border-color: var(--c); opacity: .9; box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
+  .ghost::after { /* lit edge so each stacked phone reads as a player */
+    content: ""; position: absolute; left: 44px; right: 44px; bottom: 16px; height: 4px; border-radius: 4px; background: var(--c); opacity: .9;
+  }
+  .g4 { --c: var(--p4); left: 78px; top: 78px;  transform: rotate(-7deg); }
+  .g3 { --c: var(--p3); left: 66px; top: 124px; transform: rotate(-7deg); }
+  .g2 { --c: var(--p2); left: 54px; top: 170px; transform: rotate(-7deg); }
+
+  .main {
+    left: 40px; top: 222px; transform: rotate(-7deg);
+    background: linear-gradient(180deg, #171D28, #0F131B);
+    border: 2px solid #3A4459;
+    box-shadow: 0 1px 0 rgba(255,255,255,.10) inset, 0 40px 70px -18px rgba(0,0,0,.85), 0 0 90px -10px rgba(59,139,255,.38);
+    padding: 12px;
+  }
+  .screen {
+    position: relative; width: 100%; height: 100%; border-radius: 29px; overflow: hidden;
+    background:
+      radial-gradient(70% 90% at 50% 125%, rgba(59,139,255,.32), transparent 70%),
+      var(--ink-900);
+  }
+  .cap {
+    position: absolute; border-radius: 999px; background: var(--ink-700);
+    box-shadow: 0 1px 0 rgba(255,255,255,.12) inset, 0 6px 12px rgba(0,0,0,.5);
+  }
+  /* shoulders */
+  .sh { height: 24px; width: 96px; top: 16px; border-radius: 10px; }
+  .sh.l { left: 26px; } .sh.r { right: 26px; }
+  /* left stick */
+  .well { position: absolute; left: 34px; top: 66px; width: 136px; height: 136px; border-radius: 50%; background: #0A0D13; border: 1.5px solid var(--ink-600); }
+  .stick { left: 82px; top: 80px; width: 74px; height: 74px; background: var(--p1); box-shadow: 0 1px 0 rgba(255,255,255,.35) inset, 0 8px 18px rgba(0,0,0,.55), 0 0 30px rgba(59,139,255,.65); }
+  /* face buttons */
+  .face { width: 54px; height: 54px; display: grid; place-items: center; font-family: "Unbounded"; font-weight: 700; font-size: 20px; }
+  .fy { right: 86px; top: 50px;  color: var(--y); }
+  .fx { right: 142px; top: 106px; color: var(--x); }
+  .fb { right: 30px; top: 106px; color: var(--b); }
+  .fa { right: 86px; top: 162px; color: #06210E; background: var(--a); box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 4px 10px rgba(0,0,0,.5), 0 0 26px rgba(91,227,125,.6); transform: scale(.94); }
+  /* centre: ring + menu pills */
+  .mid { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); width: 34px; height: 34px; }
+  .pill { width: 34px; height: 12px; top: 84px; }
+  .pill.l { left: 200px; } .pill.r { right: 200px; }
+  .badge {
+    position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%);
+    font-family: "Unbounded"; font-weight: 700; font-size: 13px; letter-spacing: -.01em; color: var(--snow);
+    padding: 7px 14px; border-radius: 999px; background: rgba(59,139,255,.16); border: 1px solid rgba(59,139,255,.55);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+  <div class="grid"></div>
+  <div class="glow"></div>
+  <div class="vignette"></div>
+
+  <div class="copy">
+    <div class="lockup">
+      <!-- quadrant ring: P1 top-left, P2 top-right, P3 bottom-left, P4 bottom-right, Volt centre -->
+      <svg viewBox="0 0 48 48" fill="none" stroke-width="6" stroke-linecap="round" aria-hidden="true">
+        <path d="M5.2 20.5 A19 19 0 0 1 20.5 5.2" stroke="#3B8BFF"/>
+        <path d="M27.5 5.2 A19 19 0 0 1 42.8 20.5" stroke="#FF4D8D"/>
+        <path d="M20.5 42.8 A19 19 0 0 1 5.2 27.5" stroke="#1FD6B4"/>
+        <path d="M42.8 27.5 A19 19 0 0 1 27.5 42.8" stroke="#FF9A2E"/>
+        <circle cx="24" cy="24" r="5.5" fill="#D4FF3A" stroke="none"/>
+      </svg>
+      <span>OWC</span>
+    </div>
+    <h1>Open Web<br>Controller</h1>
+    <p class="tagline">Every phone is a controller.</p>
+    <div class="facts"><span>Up to 4 players</span><span>Windows + Linux</span><span>No app to install</span></div>
+    <p class="url">github.com/<b>ToTt0G/open-web-controller</b></p>
+  </div>
+
+  <div class="stage" aria-hidden="true">
+    <div class="phone ghost g4"></div>
+    <div class="phone ghost g3"></div>
+    <div class="phone ghost g2"></div>
+    <div class="phone main">
+      <div class="screen">
+        <div class="cap sh l"></div><div class="cap sh r"></div>
+        <div class="well"></div>
+        <div class="cap stick"></div>
+        <svg class="mid" viewBox="0 0 48 48" fill="none" stroke-width="6" stroke-linecap="round">
+          <path d="M5.2 20.5 A19 19 0 0 1 20.5 5.2" stroke="#3B8BFF"/>
+          <path d="M27.5 5.2 A19 19 0 0 1 42.8 20.5" stroke="#2B3446"/>
+          <path d="M20.5 42.8 A19 19 0 0 1 5.2 27.5" stroke="#2B3446"/>
+          <path d="M42.8 27.5 A19 19 0 0 1 27.5 42.8" stroke="#2B3446"/>
+        </svg>
+        <div class="cap pill l"></div><div class="cap pill r"></div>
+        <div class="cap face fy">Y</div>
+        <div class="cap face fx">X</div>
+        <div class="cap face fb">B</div>
+        <div class="cap face fa">A</div>
+        <div class="badge">Player 1</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

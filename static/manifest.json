@@ -1,71 +1,64 @@
 {
     "id": "/",
-    "name": "OpenController",
-    "short_name": "OController",
-    "description": "Turn your phone into a virtual Xbox controller. Connect to your PC and play games with touch controls, featuring a floating joystick, haptic feedback, and full ABXY button support.",
+    "name": "Open Web Controller",
+    "short_name": "OWC Pad",
+    "description": "Turn any phone into an Xbox-style gamepad for your PC. Sticks, triggers, rumble and up to four players, with no app to install.",
     "lang": "en",
     "dir": "ltr",
     "start_url": "/",
     "scope": "/",
     "display": "fullscreen",
-    "display_override": [
-        "fullscreen",
-        "standalone",
-        "minimal-ui"
-    ],
-    "background_color": "#050505",
-    "theme_color": "#050505",
+    "display_override": ["fullscreen", "standalone", "minimal-ui"],
     "orientation": "landscape",
-    "categories": [
-        "games",
-        "utilities"
-    ],
+    "background_color": "#0D1017",
+    "theme_color": "#0D1017",
+    "categories": ["games", "utilities"],
     "prefer_related_applications": false,
-    "handle_links": "preferred",
-    "launch_handler": {
-        "client_mode": "navigate-existing"
-    },
+    "launch_handler": { "client_mode": "navigate-existing" },
     "shortcuts": [
         {
             "name": "Settings",
             "short_name": "Settings",
             "description": "Open controller settings",
             "url": "/?settings=open",
-            "icons": [
-                {
-                    "src": "/static/images/icon-192.png",
-                    "sizes": "192x192"
-                }
-            ]
+            "icons": [{ "src": "/static/images/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+        },
+        {
+            "name": "Connection help",
+            "short_name": "Help",
+            "description": "Join steps and fixes for common connection snags",
+            "url": "/setup",
+            "icons": [{ "src": "/static/images/icon-192.png", "sizes": "192x192", "type": "image/png" }]
         }
     ],
     "icons": [
-        {
-            "src": "/static/images/icon-192.png",
-            "sizes": "192x192",
-            "type": "image/png",
-            "purpose": "any"
-        },
-        {
-            "src": "/static/images/icon-512.png",
-            "sizes": "512x512",
-            "type": "image/png",
-            "purpose": "any"
-        },
-        {
-            "src": "/static/images/icon-512.png",
-            "sizes": "512x512",
-            "type": "image/png",
-            "purpose": "maskable"
-        }
+        { "src": "/static/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+        { "src": "/static/images/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "/static/images/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "/static/images/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+        { "src": "/static/images/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
     ],
     "screenshots": [
         {
-            "src": "/static/images/icon-512.png",
-            "sizes": "512x512",
+            "src": "/static/images/screenshot-controller.png",
+            "sizes": "1688x780",
             "type": "image/png",
             "form_factor": "wide",
-            "label": "OpenController - Virtual Xbox Gamepad"
+            "label": "The controller: sticks, D-pad, triggers and face buttons"
+        },
+        {
+            "src": "/static/images/screenshot-lobby.png",
+            "sizes": "1920x1080",
+            "type": "image/png",
+            "form_factor": "wide",
+            "label": "The lobby: scan to join, players light up live"
+        },
+        {
+            "src": "/static/images/screenshot-portrait.png",
+            "sizes": "780x1688",
+            "type": "image/png",
+            "form_factor": "narrow",
+            "label": "Portrait layout"
         }
     ]
 }

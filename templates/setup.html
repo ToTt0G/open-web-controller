@@ -1,333 +1,211 @@
 <!DOCTYPE html>
 <html lang="en">
+{#- Template variables: server_url, mkcert_available (always) and, from newer backends, join_url, fallback_url, tls_mode. -#}
+{% set join = join_url | default(server_url, true) %}
+{% set fallback = fallback_url | default('', true) %}
+{% if fallback == join %}{% set fallback = '' %}{% endif %}
+{% set tls = tls_mode | default('selfsigned' if join.startswith('https') else 'http', true) %}
+{% set own_cert = tls in ['selfsigned', 'custom', 'mkcert'] %}
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OpenController - Certificate Setup</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --bg-dark: #050505;
-            --bg-panel: rgba(20, 20, 23, 0.9);
-            --text-primary: #e0e0e0;
-            --text-muted: #808080;
-            --neon-blue: #00f3ff;
-            --neon-green: #00ff9d;
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
-        body {
-            font-family: 'Outfit', sans-serif;
-            background: var(--bg-dark);
-            color: var(--text-primary);
-            min-height: 100vh;
-            padding: 20px;
-        }
-
-        .setup-container {
-            max-width: 500px;
-            margin: 0 auto;
-        }
-
-        .header {
-            text-align: center;
-            padding: 30px 0;
-        }
-
-        .header h1 {
-            font-size: 1.5rem;
-            font-weight: 700;
-            letter-spacing: 0.1em;
-            margin-bottom: 8px;
-        }
-
-        .header p {
-            color: var(--text-muted);
-            font-size: 0.9rem;
-        }
-
-        .download-card {
-            background: var(--bg-panel);
-            border: 1px solid rgba(0, 255, 157, 0.3);
-            border-radius: 20px;
-            padding: 30px;
-            text-align: center;
-            margin-bottom: 30px;
-        }
-
-        .download-card h2 {
-            font-size: 1.1rem;
-            margin-bottom: 15px;
-        }
-
-        .download-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            background: linear-gradient(145deg, var(--neon-green), #00994d);
-            color: #000;
-            font-weight: 700;
-            font-size: 1rem;
-            letter-spacing: 0.05em;
-            padding: 16px 32px;
-            border-radius: 50px;
-            text-decoration: none;
-            transition: all 0.2s;
-            border: none;
-            cursor: pointer;
-        }
-
-        .download-btn:active {
-            transform: scale(0.95);
-        }
-
-        .download-btn svg {
-            width: 24px;
-            height: 24px;
-        }
-
-        .not-available {
-            padding: 20px;
-            background: rgba(255, 42, 109, 0.1);
-            border: 1px solid rgba(255, 42, 109, 0.3);
-            border-radius: 12px;
-            color: #ff6b8a;
-        }
-
-        .tabs {
-            display: flex;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-            margin-bottom: 0;
-        }
-
-        .tab-btn {
-            flex: 1;
-            padding: 16px;
-            background: none;
-            border: none;
-            color: var(--text-muted);
-            font-size: 0.9rem;
-            font-weight: 700;
-            letter-spacing: 0.1em;
-            cursor: pointer;
-            transition: all 0.2s;
-            border-bottom: 2px solid transparent;
-        }
-
-        .tab-btn.active {
-            color: var(--neon-blue);
-            border-bottom-color: var(--neon-blue);
-        }
-
-        .tab-content {
-            display: none;
-            background: var(--bg-panel);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-top: none;
-            border-radius: 0 0 20px 20px;
-            padding: 25px;
-        }
-
-        .tab-content.active {
-            display: block;
-        }
-
-        .step {
-            display: flex;
-            gap: 15px;
-            margin-bottom: 20px;
-        }
-
-        .step:last-child {
-            margin-bottom: 0;
-        }
-
-        .step-number {
-            width: 32px;
-            height: 32px;
-            min-width: 32px;
-            background: rgba(0, 243, 255, 0.2);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 700;
-            color: var(--neon-blue);
-            font-size: 0.9rem;
-        }
-
-        .step-content h4 {
-            font-size: 0.95rem;
-            margin-bottom: 6px;
-        }
-
-        .step-content p {
-            font-size: 0.85rem;
-            color: var(--text-muted);
-            line-height: 1.5;
-        }
-
-        .step-content code {
-            background: rgba(255, 255, 255, 0.1);
-            padding: 2px 8px;
-            border-radius: 4px;
-            font-size: 0.8rem;
-        }
-
-        .continue-section {
-            text-align: center;
-            margin-top: 40px;
-            padding-top: 30px;
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
-        }
-
-        .continue-section p {
-            color: var(--text-muted);
-            margin-bottom: 15px;
-            font-size: 0.9rem;
-        }
-
-        .continue-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            background: linear-gradient(145deg, var(--neon-blue), #0066ff);
-            color: #000;
-            font-weight: 700;
-            font-size: 0.9rem;
-            letter-spacing: 0.05em;
-            padding: 14px 28px;
-            border-radius: 50px;
-            text-decoration: none;
-            transition: all 0.2s;
-        }
-
-        .continue-btn:active {
-            transform: scale(0.95);
-        }
-    </style>
+    {% set page_title = 'Connection help · Open Web Controller' %}
+    {% set page_desc = 'Join from your phone in three steps, install the controller as an app, and fix the common connection snags.' %}
+    {% include '_head.html' %}
+    <link rel="stylesheet" href="/static/css/pages.css">
 </head>
 
 <body>
-    <div class="setup-container">
-        <div class="header">
-            <h1>🔐 Certificate Setup</h1>
-            <p>Follow these steps for full PWA app experience</p>
-        </div>
-
-        <!-- Download Section -->
-        <div class="download-card">
-            <h2>Step 1: Download Certificate</h2>
-            {% if mkcert_available %}
-            <a href="/setup/ca.pem" class="download-btn">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                    <polyline points="7,10 12,15 17,10" />
-                    <line x1="12" y1="15" x2="12" y2="3" />
+    <div class="page">
+        <header class="page-top">
+            <a class="wordmark" href="/" aria-label="Open Web Controller, open the controller">
+                <svg class="ring is-logo" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle class="q q1" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="19 81" stroke-dashoffset="-53" />
+                    <circle class="q q2" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="19 81" stroke-dashoffset="-78" />
+                    <circle class="q q3" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="19 81" stroke-dashoffset="-28" />
+                    <circle class="q q4" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="19 81" stroke-dashoffset="-3" />
                 </svg>
-                Download rootCA.pem
+                Open Web Controller
             </a>
-            {% else %}
-            <div class="not-available">
-                <strong>mkcert not installed on server</strong><br>
-                <small>Ask the server admin to install mkcert for certificate support</small>
-            </div>
-            {% endif %}
+        </header>
+
+        <section class="hero">
+            <h1>Getting connected</h1>
+            <p>Usually you just scan and play. This is for when something gets in the way.</p>
+        </section>
+
+        <!-- Filled in by the script below: what this phone can do on its current connection -->
+        <div class="panel check" id="check" hidden>
+            <span class="check-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.500v.1" /></svg>
+            </span>
+            <div><b id="check-title"></b><span id="check-text"></span></div>
         </div>
 
-        <!-- Instructions Tabs -->
-        <div class="tabs">
-            <button class="tab-btn active" onclick="showTab('ios')">
-                iOS
-            </button>
-            <button class="tab-btn" onclick="showTab('android')">
-                🤖 Android
-            </button>
-        </div>
+        <section class="panel" aria-labelledby="h-join">
+            <h2 id="h-join">Join in three steps</h2>
+                        <ol class="steps">
+                <li><b>Get on the same Wi-Fi as the PC</b><span>Mobile data and guest networks can't reach it.</span></li>
+                <li><b>Scan the code on the lobby screen</b><span>Or type <span class="mono">{{ join }}</span> into your browser.</span></li>
+                <li><b>Play</b><span>You get the next free player number automatically.</span></li>
+            </ol>
+            <div class="actions">
+                <a class="btn is-primary" href="/">Open the controller</a>
+            </div>
+        </section>
 
-        <!-- iOS Instructions -->
-        <div id="ios" class="tab-content active">
-            <div class="step">
-                <div class="step-number">1</div>
-                <div class="step-content">
-                    <h4>Download the Certificate</h4>
-                    <p>Tap the download button above. You'll see "Profile Downloaded" notification.</p>
-                </div>
-            </div>
-            <div class="step">
-                <div class="step-number">2</div>
-                <div class="step-content">
-                    <h4>Install the Profile</h4>
-                    <p>Go to <code>Settings</code> → <code>General</code> → <code>VPN & Device Management</code> and tap
-                        the downloaded profile to install.</p>
-                </div>
-            </div>
-            <div class="step">
-                <div class="step-number">3</div>
-                <div class="step-content">
-                    <h4>Enable Full Trust</h4>
-                    <p>Go to <code>Settings</code> → <code>General</code> → <code>About</code> →
-                        <code>Certificate Trust Settings</code> and toggle ON for the certificate.</p>
-                </div>
-            </div>
-        </div>
+        <section class="panel" aria-labelledby="h-install">
+            <h2 id="h-install">Make it an app</h2>
+            <p class="lede">Optional. Opens full screen from your Home Screen.</p>
 
-        <!-- Android Instructions -->
-        <div id="android" class="tab-content">
-            <div class="step">
-                <div class="step-number">1</div>
-                <div class="step-content">
-                    <h4>Download the Certificate</h4>
-                    <p>Tap the download button above. The file will be saved to your Downloads folder.</p>
-                </div>
+            <div class="tabs" role="tablist" aria-label="Your phone">
+                <button type="button" role="tab" id="tab-ios" aria-controls="panel-ios" aria-selected="true">iPhone and iPad</button>
+                <button type="button" role="tab" id="tab-android" aria-controls="panel-android" aria-selected="false" tabindex="-1">Android</button>
             </div>
-            <div class="step">
-                <div class="step-number">2</div>
-                <div class="step-content">
-                    <h4>Install the Certificate</h4>
-                    <p>Go to <code>Settings</code> → <code>Security</code> → <code>Encryption & credentials</code> →
-                        <code>Install a certificate</code> → <code>CA certificate</code></p>
-                </div>
-            </div>
-            <div class="step">
-                <div class="step-number">3</div>
-                <div class="step-content">
-                    <h4>Select the File</h4>
-                    <p>Browse to Downloads and select <code>rootCA.pem</code>. Confirm installation when prompted.</p>
-                </div>
-            </div>
-        </div>
 
-        <!-- Continue to Controller -->
-        <div class="continue-section">
-            <p>Once installed, continue to the controller:</p>
-            <a href="{{ server_url }}" class="continue-btn">
-                🎮 Open Controller
-            </a>
-        </div>
+            <div class="tabpanel" id="panel-ios" role="tabpanel" aria-labelledby="tab-ios">
+                <ol class="steps">
+                    <li><b>Open the controller in Safari</b><span>Other iPhone browsers can't add it to the Home Screen.</span></li>
+                    <li>
+                        <b>Tap Share</b>
+                        <span>It's the
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" /></svg>
+                            button in the toolbar.</span>
+                    </li>
+                    <li><b>Choose Add to Home Screen</b><span>Then open OWC Pad from your Home Screen.</span></li>
+                </ol>
+            </div>
+
+            <div class="tabpanel" id="panel-android" role="tabpanel" aria-labelledby="tab-android" hidden>
+                <ol class="steps">
+                    <li><b>Open the controller in Chrome</b><span>Use the main link from the lobby screen{% if join.startswith('https') %}: <span class="mono">{{ join }}</span>{% endif %}.</span></li>
+                    <li><b>Tap Install when it's offered</b><span>Or open the <span class="path">⋮ menu</span> and choose <span class="path">Install app</span> or <span class="path">Add to Home screen</span>.</span></li>
+                    <li><b>Open OWC Pad from your Home Screen</b><span>It starts full screen and keeps your settings.</span></li>
+                </ol>
+                {% if not join.startswith('https') %}
+                <p class="note">Android only installs apps from a secure (https) link, and this PC is serving a basic one right now. Playing in the browser works exactly the same.</p>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="panel" aria-labelledby="h-fix">
+            <h2 id="h-fix">If it won't connect</h2>
+                        <ul class="fixes">
+                <li>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 9a14 14 0 0 1 18 0M6.500 12.500a9 9 0 0 1 11 0M10 16a4 4 0 0 1 4 0" /><circle cx="12" cy="19" r=".8" fill="currentColor" /></svg>
+                    <b>Same Wi-Fi</b>
+                    <span>Check your phone didn't hop to mobile data or a guest network. Turn off any VPN on the phone.</span>
+                </li>
+                <li>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.500 3 8 7 10 4-2 7-5.500 7-10V6z" /><path d="M9.500 12 11.500 14l3.500-4" /></svg>
+                    <b>Firewall on the PC</b>
+                    <span>Allow Python on private networks. Windows asks the first time; if you dismissed it, add it in Windows Security under Firewall.</span>
+                </li>
+                {% if fallback %}
+                <li>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1" /></svg>
+                    <b>Try the backup link</b>
+                    <span>Some routers block the main one. This always works on the same Wi-Fi: <a class="mono" href="{{ fallback }}">{{ fallback }}</a></span>
+                </li>
+                {% endif %}
+                <li>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>
+                    <b>Still running?</b>
+                    <span>Open Web Controller has to stay open on the PC while you play. If the PC sleeps, the connection drops.</span>
+                </li>
+            </ul>
+        </section>
+
+        {% if own_cert %}
+        <details class="panel" id="advanced">
+            <summary>
+                <span>Advanced: use your own certificate<small>Only if you see a security warning when you open the controller.</small></span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+            </summary>
+            <div class="details-body">
+                <p>This PC is using its own certificate, which your phone doesn't know yet. You can tap <span class="path">Advanced</span> then <span class="path">Proceed</span> each time, or trust it once with the steps below.</p>
+
+                {% if mkcert_available %}
+                <div class="actions" style="margin: 0 0 var(--s5)">
+                    <a class="btn is-primary" href="/setup/ca.pem">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.500 11 12 15.500 16.500 11M5 20h14" /></svg>
+                        Download the certificate
+                    </a>
+                </div>
+
+                <div class="tabs" role="tablist" aria-label="Your phone">
+                    <button type="button" role="tab" id="tab-cert-ios" aria-controls="panel-cert-ios" aria-selected="true">iPhone and iPad</button>
+                    <button type="button" role="tab" id="tab-cert-android" aria-controls="panel-cert-android" aria-selected="false" tabindex="-1">Android</button>
+                </div>
+
+                <div class="tabpanel" id="panel-cert-ios" role="tabpanel" aria-labelledby="tab-cert-ios">
+                    <ol class="steps">
+                        <li><b>Download it in Safari</b><span>Tap the button above, then Allow. You'll see "Profile Downloaded".</span></li>
+                        <li><b>Install the profile</b><span>Open <span class="path">Settings</span>, tap <span class="path">Profile Downloaded</span> at the top, then <span class="path">Install</span>.</span></li>
+                        <li><b>Turn on full trust</b><span>Go to <span class="path">Settings › General › About › Certificate Trust Settings</span> and switch it on.</span></li>
+                    </ol>
+                </div>
+
+                <div class="tabpanel" id="panel-cert-android" role="tabpanel" aria-labelledby="tab-cert-android" hidden>
+                    <ol class="steps">
+                        <li><b>Download it</b><span>Tap the button above. It saves to your Downloads folder as <span class="mono">rootCA.pem</span>.</span></li>
+                        <li><b>Open certificate settings</b><span>Go to <span class="path">Settings › Security › Encryption &amp; credentials › Install a certificate › CA certificate</span>. The names vary a little between phones; searching Settings for "certificate" finds it.</span></li>
+                        <li><b>Pick the file</b><span>Choose <span class="mono">rootCA.pem</span> from Downloads and confirm.</span></li>
+                    </ol>
+                </div>
+                {% else %}
+                <p class="note">There's no certificate to download from this PC. Whoever runs it can install <span class="mono">mkcert</span>, or start Open Web Controller with its default settings, which need no certificate at all.</p>
+                {% endif %}
+
+                <p style="margin-top: var(--s4)">Only trust a certificate from a PC you own. Remove it from the same settings screen when you're done.</p>
+            </div>
+        </details>
+        {% endif %}
+
     </div>
 
     <script>
-        function showTab(tabId) {
-            // Hide all tabs
-            document.querySelectorAll('.tab-content').forEach(tab => {
-                tab.classList.remove('active');
-            });
-            document.querySelectorAll('.tab-btn').forEach(btn => {
-                btn.classList.remove('active');
+        (function () {
+            'use strict';
+
+            // Tabs (works for both tab sets on the page)
+            var isAndroid = /Android/i.test(navigator.userAgent || '');
+            document.querySelectorAll('[role="tablist"]').forEach(function (list) {
+                var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+                function select(tab, focus) {
+                    tabs.forEach(function (t) {
+                        var on = t === tab;
+                        t.setAttribute('aria-selected', on ? 'true' : 'false');
+                        t.tabIndex = on ? 0 : -1;
+                        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+                    });
+                    if (focus) tab.focus();
+                }
+                tabs.forEach(function (tab, i) {
+                    tab.addEventListener('click', function () { select(tab, false); });
+                    tab.addEventListener('keydown', function (e) {
+                        if (e.key === 'ArrowRight') select(tabs[(i + 1) % tabs.length], true);
+                        if (e.key === 'ArrowLeft') select(tabs[(i + tabs.length - 1) % tabs.length], true);
+                    });
+                });
+                if (isAndroid && tabs[1]) select(tabs[1], false);
             });
 
-            // Show selected tab
-            document.getElementById(tabId).classList.add('active');
-            event.target.classList.add('active');
-        }
+            // What this connection can do
+            var check = document.getElementById('check');
+            var title = document.getElementById('check-title');
+            var text = document.getElementById('check-text');
+            if (!window.isSecureContext) {
+                check.classList.add('is-basic');
+                title.textContent = "You're on the basic link";
+                text.textContent = 'Playing works fully. Installing on Android and gyro aim need the secure link from the lobby screen.';
+                check.hidden = false;
+            }
+
+            if (location.hash === '#advanced') {
+                var adv = document.getElementById('advanced');
+                if (adv) adv.open = true;
+            }
+        })();
     </script>
 </body>
 

@@ -1,0 +1,98 @@
+name: Bug report
+description: Something doesn't work the way the README says it should.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please check the [Troubleshooting FAQ](https://github.com/ToTt0G/open-web-controller#troubleshooting) first. Connection, certificate and driver problems are usually answered there.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+      placeholder: "I pressed LT on the phone and the game registered nothing, but RT works."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start the server with `python app.py`
+        2. Open the lobby and scan the Join QR code
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Open Web Controller version
+      description: Printed in the console banner at startup and returned by `/status`. Or the commit hash if you run from source.
+      placeholder: "2.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: host-os
+    attributes:
+      label: PC operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux
+        - macOS (demo backend only)
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Backend
+      description: Shown in the console banner and in `/status`.
+      options:
+        - vigem (Windows)
+        - uinput (Linux)
+        - demo
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run it?
+      options:
+        - Windows .exe from Releases
+        - scripts/start-windows.bat
+        - scripts/start.sh
+        - python app.py (from source)
+        - pipx or uvx (owc)
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and browser
+      placeholder: "Pixel 8, Chrome 131, installed as PWA"
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game or app (if relevant)
+      placeholder: "Rocket League via Steam, Steam Input enabled"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console output
+      description: Paste what the server printed. Remove anything you consider private (your LAN IP is fine to leave in).
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: The phone and the PC are on the same Wi-Fi network.
+          required: true
+        - label: I searched existing issues and didn't find this one.
+          required: true

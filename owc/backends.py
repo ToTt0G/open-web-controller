@@ -1,0 +1,491 @@
+"""Virtual gamepad backends.
+
+Every backend exposes the same tiny interface so the server never has to care
+which driver is in use:
+
+    backend = create_backend("auto")
+    pad = backend.open(slot, on_rumble)   # may raise BackendError
+    pad.apply(state)                      # PadState -> virtual device
+    pad.close()
+
+Driver modules (vgamepad, evdev) are imported lazily so the app always starts,
+even on machines without ViGEmBus or /dev/uinput.
+"""
+
+from __future__ import annotations
+
+import logging
+import sys
+from dataclasses import dataclass, field
+from typing import Callable
+
+EVDEV_INSTALL_HINT = (
+    "Install it with ONE of: `sudo apt install python3-evdev` (system Python), "
+    "`pipx inject open-web-controller evdev` (pipx), or "
+    f"`{sys.executable} -m pip install evdev` (needs gcc + python3-dev to build)"
+)
+log = logging.getLogger("owc.backend")
+
+BUTTONS = (
+    "a", "b", "x", "y",
+    "up", "down", "left", "right",
+    "start", "back", "guide",
+    "lb", "rb", "ls", "rs",
+)
+
+# (slot, large 0..1, small 0..1)
+RumbleCallback = Callable[[int, float, float], None]
+
+
+class BackendError(RuntimeError):
+    """Raised when a backend or a virtual pad cannot be created."""
+
+
+@dataclass
+class PadState:
+    """Normalized gamepad state. Sticks are -1..1 in *screen* coords (y<0 is up)."""
+
+    buttons: frozenset = field(default_factory=frozenset)
+    lx: float = 0.0
+    ly: float = 0.0
+    rx: float = 0.0
+    ry: float = 0.0
+    lt: float = 0.0
+    rt: float = 0.0
+
+
+def to_int16(v: float) -> int:
+    """Map -1..1 to -32767..32767 (symmetric, never overflows int16)."""
+    v = max(-1.0, min(1.0, float(v)))
+    return int(round(v * 32767))
+
+
+def to_u8(v: float) -> int:
+    v = max(0.0, min(1.0, float(v)))
+    return int(round(v * 255))
+
+
+class Pad:
+    def apply(self, state: PadState) -> None:  # pragma: no cover - interface
+        raise NotImplementedError
+
+    def close(self) -> None:  # pragma: no cover - interface
+        pass
+
+
+class Backend:
+    name = "base"
+    description = ""
+
+    def open(self, slot: int, on_rumble: RumbleCallback | None = None) -> Pad:
+        raise NotImplementedError  # pragma: no cover
+
+
+# ---------------------------------------------------------------- demo
+class DemoPad(Pad):
+    def __init__(self, slot: int):
+        self.slot = slot
+        self.state = PadState()
+        self.history: list[PadState] = []
+
+    def apply(self, state: PadState) -> None:
+        if state.buttons != self.state.buttons:
+            log.info("[demo] pad %d buttons: %s", self.slot, ",".join(sorted(state.buttons)) or "-")
+        self.state = state
+        self.history.append(state)
+        del self.history[:-50]
+
+    def close(self) -> None:
+        log.info("[demo] pad %d closed", self.slot)
+
+
+class DemoBackend(Backend):
+    name = "demo"
+    description = "no driver, inputs are only logged"
+
+    def __init__(self):
+        self.pads: dict[int, DemoPad] = {}
+
+    def open(self, slot, on_rumble=None):
+        pad = DemoPad(slot)
+        self.pads[slot] = pad
+        log.info("[demo] pad %d opened", slot)
+        return pad
+
+
+# ---------------------------------------------------------------- ViGEm (Windows)
+class VigemPad(Pad):
+    def __init__(self, vg, slot: int, on_rumble: RumbleCallback | None):
+        self.vg = vg
+        self.slot = slot
+        self.pad = vg.VX360Gamepad()
+        B = vg.XUSB_BUTTON
+        self.map = {
+            "a": B.XUSB_GAMEPAD_A, "b": B.XUSB_GAMEPAD_B,
+            "x": B.XUSB_GAMEPAD_X, "y": B.XUSB_GAMEPAD_Y,
+            "up": B.XUSB_GAMEPAD_DPAD_UP, "down": B.XUSB_GAMEPAD_DPAD_DOWN,
+            "left": B.XUSB_GAMEPAD_DPAD_LEFT, "right": B.XUSB_GAMEPAD_DPAD_RIGHT,
+            "start": B.XUSB_GAMEPAD_START, "back": B.XUSB_GAMEPAD_BACK,
+            "guide": B.XUSB_GAMEPAD_GUIDE,
+            "lb": B.XUSB_GAMEPAD_LEFT_SHOULDER, "rb": B.XUSB_GAMEPAD_RIGHT_SHOULDER,
+            "ls": B.XUSB_GAMEPAD_LEFT_THUMB, "rs": B.XUSB_GAMEPAD_RIGHT_THUMB,
+        }
+        self._notify = None
+        if on_rumble is not None:
+            def _cb(client, target, large_motor, small_motor, led_number, user_data):
+                try:
+                    on_rumble(self.slot, large_motor / 255.0, small_motor / 255.0)
+                except Exception:  # never let an exception escape into ViGEm's thread
+                    log.exception("rumble callback failed")
+
+            try:
+                self.pad.register_notification(callback_function=_cb)
+                self._notify = _cb
+            except Exception as e:
+                log.warning("rumble unavailable on pad %d: %s", slot, e)
+
+    def apply(self, s: PadState) -> None:
+        p = self.pad
+        p.reset()
+        for name in s.buttons:
+            btn = self.map.get(name)
+            if btn is not None:
+                p.press_button(button=btn)
+        # XInput: +Y is up, screen coords: -y is up -> invert.
+        p.left_joystick(x_value=to_int16(s.lx), y_value=to_int16(-s.ly))
+        p.right_joystick(x_value=to_int16(s.rx), y_value=to_int16(-s.ry))
+        p.left_trigger(value=to_u8(s.lt))
+        p.right_trigger(value=to_u8(s.rt))
+        p.update()
+
+    def close(self) -> None:
+        try:
+            if self._notify is not None:
+                self.pad.unregister_notification()
+        except Exception:
+            pass
+        try:
+            self.pad.reset()
+            self.pad.update()
+        finally:
+            del self.pad  # vgamepad unplugs the target on __del__
+
+
+class VigemBackend(Backend):
+    name = "vigem"
+    description = "ViGEmBus virtual Xbox 360 controller (Windows)"
+
+    def __init__(self):
+        if sys.platform != "win32":
+            raise BackendError("vigem backend only works on Windows")
+        try:
+            import vgamepad  # noqa: PLC0415 - lazy on purpose
+        except Exception as e:  # ImportError, or vgamepad failing to reach ViGEmBus
+            raise BackendError(
+                f"vgamepad/ViGEmBus not available ({e}). Install ViGEmBus and run: pip install vgamepad"
+            ) from e
+        self.vg = vgamepad
+
+    def open(self, slot, on_rumble=None):
+        try:
+            return VigemPad(self.vg, slot, on_rumble)
+        except Exception as e:
+            raise BackendError(
+                f"could not create ViGEm pad {slot}: {e} (restart the ViGEmBus service or reboot)"
+            ) from e
+
+
+# ---------------------------------------------------------------- uinput (Linux)
+class UinputPad(Pad):
+    """Linux virtual pad. Writes only the events whose value changed, then one SYN_REPORT.
+
+    Rumble (best effort): the device advertises EV_FF/FF_RUMBLE; games upload/erase effects
+    through the kernel, and a reader thread answers those requests and forwards play/stop as
+    motor levels through the slot's rumble callback.
+    """
+
+    def __init__(self, evdev, slot: int, on_rumble: RumbleCallback | None = None):
+        from evdev import AbsInfo  # noqa: PLC0415
+        from evdev import ecodes as e
+
+        self.e = e
+        self.slot = slot
+        self.on_rumble = on_rumble
+        self.map = {
+            "a": e.BTN_SOUTH, "b": e.BTN_EAST, "x": e.BTN_NORTH, "y": e.BTN_WEST,
+            "start": e.BTN_START, "back": e.BTN_SELECT, "guide": e.BTN_MODE,
+            "lb": e.BTN_TL, "rb": e.BTN_TR, "ls": e.BTN_THUMBL, "rs": e.BTN_THUMBR,
+        }
+        stick = AbsInfo(value=0, min=-32768, max=32767, fuzz=16, flat=128, resolution=0)
+        trig = AbsInfo(value=0, min=0, max=255, fuzz=0, flat=0, resolution=0)
+        hat = AbsInfo(value=0, min=-1, max=1, fuzz=0, flat=0, resolution=0)
+        caps = {
+            e.EV_KEY: list(self.map.values()),
+            e.EV_ABS: [
+                (e.ABS_X, stick), (e.ABS_Y, stick), (e.ABS_RX, stick), (e.ABS_RY, stick),
+                (e.ABS_Z, trig), (e.ABS_RZ, trig),
+                (e.ABS_HAT0X, hat), (e.ABS_HAT0Y, hat),
+            ],
+        }
+        ff = on_rumble is not None and hasattr(e, "EV_FF") and hasattr(e, "FF_RUMBLE")
+        if ff:
+            caps[e.EV_FF] = [e.FF_RUMBLE]
+        # Microsoft Xbox 360 vendor/product so SDL/Steam apply the standard mapping.
+        kw = dict(name=f"Open Web Controller Pad {slot}", vendor=0x045E, product=0x028E,
+                  version=0x110, bustype=e.BUS_USB)
+        try:
+            self.dev = evdev.UInput(caps, max_effects=16, **kw) if ff else evdev.UInput(caps, **kw)
+        except TypeError:  # older python-evdev without max_effects
+            caps.pop(getattr(e, "EV_FF", None), None)
+            ff = False
+            self.dev = evdev.UInput(caps, **kw)
+        self.last: dict[tuple[int, int], int] = {}
+        self._init_ff()
+        if ff:
+            self._start_ff()
+
+    def events_for(self, s: PadState) -> list[tuple[int, int, int]]:
+        """(type, code, value) for every control whose value differs from what was last written."""
+        e, b = self.e, s.buttons
+        want = [(e.EV_KEY, code, 1 if name in b else 0) for name, code in self.map.items()]
+        want += [
+            (e.EV_ABS, e.ABS_HAT0X, (1 if "right" in b else 0) - (1 if "left" in b else 0)),
+            (e.EV_ABS, e.ABS_HAT0Y, (1 if "down" in b else 0) - (1 if "up" in b else 0)),
+            # evdev convention matches screen coords (negative Y = up), no inversion.
+            (e.EV_ABS, e.ABS_X, to_int16(s.lx)), (e.EV_ABS, e.ABS_Y, to_int16(s.ly)),
+            (e.EV_ABS, e.ABS_RX, to_int16(s.rx)), (e.EV_ABS, e.ABS_RY, to_int16(s.ry)),
+            (e.EV_ABS, e.ABS_Z, to_u8(s.lt)), (e.EV_ABS, e.ABS_RZ, to_u8(s.rt)),
+        ]
+        last = self.last  # a fresh uinput device starts with every key/axis at 0
+        return [ev for ev in want if last.get(ev[:2], 0) != ev[2]]
+
+    def apply(self, s: PadState) -> None:
+        changed = self.events_for(s)
+        if not changed:
+            return
+        w = self.dev.write
+        for etype, code, value in changed:
+            w(etype, code, value)
+            self.last[(etype, code)] = value
+        self.dev.syn()
+
+    # -- force feedback (best effort; needs a game that uses FF on this pad)
+    FF_IDLE_WAIT = 0.5  # s: the reader re-checks `_closed` at least this often even without events
+
+    def _init_ff(self) -> None:
+        # effect id -> (large, small, delay_s, length_s); length 0 = until stopped
+        self._effects: dict[int, tuple[float, float, float, float]] = {}
+        self._playing: dict[int, float] = {}  # effect id -> monotonic start time (after its delay)
+        self._sent: tuple[float, float] = (0.0, 0.0)
+        self._closed = False
+        self._ff_thread = None
+        self._wake_r = self._wake_w = None
+
+    def _start_ff(self) -> None:
+        import os  # noqa: PLC0415
+        import threading  # noqa: PLC0415
+
+        try:
+            self._wake_r, self._wake_w = os.pipe()  # self-pipe: close() wakes the reader at once
+        except OSError:
+            self._wake_r = self._wake_w = None
+        self._ff_thread = threading.Thread(target=self._ff_loop, name=f"owc-uinput-ff-{self.slot}", daemon=True)
+        self._ff_thread.start()
+
+    def _rumble_now(self, now: float) -> tuple[tuple[float, float], float | None]:
+        """Combined motor levels of effects playing at `now` (expiring finished ones) and the
+        next time that changes."""
+        large = small = 0.0
+        nxt = None
+        for eid, start in list(self._playing.items()):
+            fx = self._effects.get(eid)
+            if fx is None:
+                self._playing.pop(eid, None)
+                continue
+            lg, sm, _delay, length = fx
+            if now < start:  # still in its replay delay
+                nxt = start if nxt is None else min(nxt, start)
+                continue
+            if length and now >= start + length:  # replay length elapsed
+                self._playing.pop(eid, None)
+                continue
+            large, small = max(large, lg), max(small, sm)
+            if length:
+                end = start + length
+                nxt = end if nxt is None else min(nxt, end)
+        return (large, small), nxt
+
+    def _emit_rumble(self, now: float) -> float | None:
+        levels, nxt = self._rumble_now(now)
+        if levels != self._sent and self.on_rumble is not None:
+            self._sent = levels
+            try:
+                self.on_rumble(self.slot, *levels)
+            except Exception:
+                log.debug("rumble callback failed", exc_info=True)
+        return nxt
+
+    def _handle_ff_event(self, ev, now: float) -> None:
+        e = self.e
+        if ev.type == e.EV_UINPUT and ev.code == e.UI_FF_UPLOAD:
+            up = self.dev.begin_upload(ev.value)
+            try:
+                rumble = up.effect.u.ff_rumble_effect
+                replay = getattr(up.effect, "replay", None)
+                delay = max(0, int(getattr(replay, "delay", 0) or 0)) / 1000.0
+                length = max(0, int(getattr(replay, "length", 0) or 0)) / 1000.0
+                self._effects[up.effect.id] = (rumble.strong_magnitude / 65535.0,
+                                               rumble.weak_magnitude / 65535.0, delay, length)
+                up.retval = 0
+            finally:
+                self.dev.end_upload(up)
+        elif ev.type == e.EV_UINPUT and ev.code == e.UI_FF_ERASE:
+            er = self.dev.begin_erase(ev.value)
+            try:
+                self._effects.pop(er.effect_id, None)
+                self._playing.pop(er.effect_id, None)
+                er.retval = 0
+            finally:
+                self.dev.end_erase(er)
+        elif ev.type == e.EV_FF:
+            fx = self._effects.get(ev.code)
+            if ev.value and fx is not None:  # play (value = repeat count; treated as once)
+                self._playing[ev.code] = now + fx[2]
+            else:  # stop
+                self._playing.pop(ev.code, None)
+
+    def _ff_loop(self) -> None:
+        """Answer FF uploads/erases and forward play/stop as motor levels, honouring each effect's
+        replay delay/length. Waits with select() on the device and a self-pipe (never an unbounded
+        blocking read), so close() can wake and join it."""
+        import os  # noqa: PLC0415
+        import select  # noqa: PLC0415
+        import time  # noqa: PLC0415
+
+        try:
+            dev_fd = self.dev.fileno() if hasattr(self.dev, "fileno") else self.dev.fd
+        except Exception:
+            return
+        watch = [dev_fd] + ([self._wake_r] if self._wake_r is not None else [])
+        nxt = None
+        try:
+            while not self._closed:
+                now = time.monotonic()
+                timeout = self.FF_IDLE_WAIT if nxt is None else max(0.0, min(self.FF_IDLE_WAIT, nxt - now))
+                try:
+                    ready, _, _ = select.select(watch, [], [], timeout)
+                except (OSError, ValueError):  # fd closed under us
+                    return
+                if self._closed:
+                    return
+                if self._wake_r in ready:
+                    try:
+                        os.read(self._wake_r, 64)
+                    except OSError:
+                        pass
+                if dev_fd in ready:
+                    try:
+                        events = list(self.dev.read())
+                    except BlockingIOError:
+                        events = []
+                    except OSError:  # device gone
+                        return
+                    for ev in events:
+                        try:
+                            self._handle_ff_event(ev, time.monotonic())
+                        except Exception:
+                            log.debug("uinput FF event failed", exc_info=True)
+                nxt = self._emit_rumble(time.monotonic())
+        except Exception:  # FF is best effort; never take the process down
+            log.debug("uinput FF loop failed", exc_info=True)
+
+    def _stop_ff(self) -> None:
+        import os  # noqa: PLC0415
+        import threading  # noqa: PLC0415
+
+        self._closed = True
+        if self._wake_w is not None:
+            try:
+                os.write(self._wake_w, b"x")
+            except OSError:
+                pass
+        t = self._ff_thread
+        if t is not None and t is not threading.current_thread():
+            t.join(2 * self.FF_IDLE_WAIT)
+        for fd in (self._wake_r, self._wake_w):
+            if fd is not None:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+        self._wake_r = self._wake_w = None
+        self._playing.clear()
+        if self._sent != (0.0, 0.0) and self.on_rumble is not None:  # teardown stops the motors
+            self._sent = (0.0, 0.0)
+            try:
+                self.on_rumble(self.slot, 0.0, 0.0)
+            except Exception:
+                pass
+
+    def close(self) -> None:
+        try:
+            self.apply(PadState())
+        except Exception:
+            log.debug("uinput neutral state on close failed", exc_info=True)
+        finally:
+            try:
+                self._stop_ff()  # wake + join the reader BEFORE the fd goes away
+            finally:
+                self.dev.close()
+
+
+class UinputBackend(Backend):
+    name = "uinput"
+    description = "Linux uinput virtual Xbox-style gamepad"
+
+    def __init__(self):
+        if not sys.platform.startswith("linux"):
+            raise BackendError("uinput backend only works on Linux")
+        try:
+            import evdev  # noqa: PLC0415
+        except Exception as e:
+            raise BackendError(f"python-evdev not installed ({e}). {EVDEV_INSTALL_HINT}") from e
+        self.evdev = evdev
+        # Probe /dev/uinput access now so `auto` can fall back cleanly.
+        try:
+            UinputPad(evdev, 0).dev.close()
+        except Exception as e:
+            raise BackendError(
+                f"cannot open /dev/uinput ({e}). Try: sudo modprobe uinput and add your user "
+                "to the 'input' group (or a udev rule granting access)."
+            ) from e
+
+    def open(self, slot, on_rumble=None):
+        try:
+            return UinputPad(self.evdev, slot, on_rumble)
+        except Exception as e:
+            raise BackendError(f"could not create uinput pad {slot}: {e}") from e
+
+
+# ---------------------------------------------------------------- factory
+BACKENDS = {"vigem": VigemBackend, "uinput": UinputBackend, "demo": DemoBackend}
+CHOICES = ("auto", *BACKENDS)
+
+
+def create_backend(name: str = "auto") -> tuple[Backend, str | None]:
+    """Return (backend, warning). `auto` never raises; explicit names raise BackendError."""
+    name = (name or "auto").strip().lower()
+    if name != "auto":
+        if name not in BACKENDS:
+            raise BackendError(f"unknown backend {name!r}; choose from {', '.join(CHOICES)}")
+        return BACKENDS[name](), None
+
+    preferred = "vigem" if sys.platform == "win32" else "uinput" if sys.platform.startswith("linux") else None
+    if preferred:
+        try:
+            return BACKENDS[preferred](), None
+        except BackendError as e:
+            return DemoBackend(), (f"Games can't see a controller yet ({preferred}: {e}). "
+                                   "Running in demo mode so you can still try it.")
+    return DemoBackend(), (f"No virtual gamepad driver for {sys.platform} yet. "
+                           "Running in demo mode so you can still try it.")

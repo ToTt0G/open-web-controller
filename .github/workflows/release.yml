@@ -1,0 +1,55 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        # vgamepad's setup runs the ViGEmBus MSI installer (msiexec), which hangs a headless runner.
+        # vgamepad >= 0.2.0 skips it with this variable (yannbouteiller/vgamepad#43); the exe only
+        # bundles the Python package and its DLLs, end users install ViGEmBus themselves.
+        env:
+          VGAMEPAD_SKIP_VIGEMBUS_INSTALL: "true"
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Build one-file exe
+        run: >
+          pyinstaller --noconfirm --onefile --console --name OpenWebController
+          --add-data "templates;templates" --add-data "static;static"
+          --collect-all vgamepad
+          --hidden-import engineio.async_drivers.threading
+          --hidden-import simple_websocket
+          app.py
+      - name: Smoke test exe
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\OpenWebController.exe -ArgumentList "--backend","demo","--tls","http","--port","5055","--no-open" -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            try { Invoke-RestMethod http://127.0.0.1:5055/status | Out-Null; $ok = $true; break } catch { Start-Sleep 1 }
+          }
+          Stop-Process -Id $p.Id -Force
+          if (-not $ok) { throw "exe did not serve /status" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenWebController-windows
+          path: dist/OpenWebController.exe
+      - name: Attach to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/OpenWebController.exe
+          generate_release_notes: true
