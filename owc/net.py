@@ -340,6 +340,22 @@ def _loads_in_ssl(cert_file: str, key_file: str) -> bool:
     return _ssl_load_error(cert_file, key_file) is None
 
 
+def _replace_with_retry(src: str, dst: str, attempts: int = 10, delay: float = 0.05) -> None:
+    """os.replace, retried briefly on PermissionError.
+
+    On Windows, antivirus or the search indexer often holds a just-written file open for a moment,
+    so renaming it fails with "access denied" (WinError 5/32). Without a retry, trusted HTTPS
+    would sometimes fall back to plain HTTP on a fresh download."""
+    for i in range(attempts):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if i == attempts - 1:
+                raise
+            time.sleep(delay * (i + 1))
+
+
 def _write_pair_atomically(cert_file: str, key_file: str, cert_pem: bytes, key_pem: bytes) -> None:
     """Write both files to temp names, prove they load as a matching pair, then swap both in.
 
@@ -355,8 +371,8 @@ def _write_pair_atomically(cert_file: str, key_file: str, cert_pem: bytes, key_p
                 os.fsync(f.fileno())
         if not _loads_in_ssl(tmp_cert, tmp_key):
             raise ValueError("certificate and key do not load as a pair")
-        os.replace(tmp_cert, cert_file)
-        os.replace(tmp_key, key_file)
+        _replace_with_retry(tmp_cert, cert_file)
+        _replace_with_retry(tmp_key, key_file)
     finally:
         for path in (tmp_cert, tmp_key):
             try:
