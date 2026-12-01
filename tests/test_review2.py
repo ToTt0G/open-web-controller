@@ -3,10 +3,12 @@ TLS chain, shutdown, batched taps, uinput rumble teardown)."""
 
 import datetime as dt
 import os
+import sys
 import threading
 import time
 from types import SimpleNamespace
 
+import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -196,7 +198,10 @@ def _cert(subject, issuer, pub, sign_key, *, ca, san=None):
     b = (x509.CertificateBuilder().subject_name(_name(subject)).issuer_name(_name(issuer)).public_key(pub)
          .serial_number(x509.random_serial_number())
          .not_valid_before(now - dt.timedelta(days=1)).not_valid_after(now + dt.timedelta(days=60))
-         .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True))
+         .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True)
+         # Python 3.13's default context is X509-strict: real CA chains carry these, so ours must too.
+         .add_extension(x509.SubjectKeyIdentifier.from_public_key(pub), critical=False)
+         .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(sign_key.public_key()), critical=False))
     if ca:
         b = b.add_extension(x509.KeyUsage(digital_signature=True, key_cert_sign=True, crl_sign=True,
                                           content_commitment=False, key_encipherment=False,
@@ -318,6 +323,7 @@ def make_ff_pad(dev, calls):
     return pad
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="uinput is Linux-only (select() on pipes)")
 def test_uinput_rumble_honours_replay_length_and_close_joins_reader():
     calls = []
     dev = FakeFFDevice(replay_ms=(0, 50))
@@ -333,6 +339,7 @@ def test_uinput_rumble_honours_replay_length_and_close_joins_reader():
     assert not thread.is_alive() and dev.closed
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="uinput is Linux-only (select() on pipes)")
 def test_uinput_close_stops_an_endless_effect():
     calls = []
     dev = FakeFFDevice(replay_ms=(0, 0))  # length 0 = until stopped

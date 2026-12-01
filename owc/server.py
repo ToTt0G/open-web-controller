@@ -322,7 +322,7 @@ class ControllerHub:
                     if old is not None and old != slot:
                         self.members[old] = tuple(s for s in self.members[old] if s != sid)
                     self.inputs[sid] = ClientInput()  # changing slot drops anything held
-                    self.last_seen[sid] = time.monotonic()
+                    self._stamp(sid)
                     dev = self.device_of.get(sid)
                     if dev:
                         self.device_slot.pop(dev, None)
@@ -385,7 +385,7 @@ class ControllerHub:
                 self.inputs.pop(stale, None)
                 self.inputs[sid] = ClientInput()
                 self.last_seen.pop(stale, None)
-                self.last_seen[sid] = time.monotonic()
+                self._stamp(sid)
                 self.expired.discard(stale)
                 self.expired.discard(sid)
                 dev = self.device_of.pop(stale, None)
@@ -407,7 +407,7 @@ class ControllerHub:
             ci = self.inputs.get(sid)
             if ci is None:
                 return None
-            self.last_seen[sid] = time.monotonic()
+            self._stamp(sid)
             edged: set = set()  # buttons that already changed in this batch
             for item in clean["inputs"] if clean["type"] == "batch" else (clean,):
                 kind = item["type"]
@@ -429,9 +429,18 @@ class ControllerHub:
             self._refresh(slot)  # one backend update per message (per batch, except repeated button edges)
             return slot
 
+    def _stamp(self, sid: str) -> None:
+        """Record activity. Strictly increasing per sid, so release_held's "has it changed since the
+        sweep looked?" check works even with a coarse clock (Windows monotonic ticks are ~16 ms)."""
+        t = time.monotonic()
+        prev = self.last_seen.get(sid)
+        if prev is not None and t <= prev:
+            t = prev + 1e-6
+        self.last_seen[sid] = t
+
     def touch(self, sid: str) -> None:
         if sid in self.last_seen:
-            self.last_seen[sid] = time.monotonic()
+            self._stamp(sid)
 
     def release_held(self, sid: str, seen: float | None = None) -> int | None:
         """Neutralize everything sid is holding (lease expiry). Returns the slot if anything changed.
