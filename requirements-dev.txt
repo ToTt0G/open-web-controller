@@ -1,4 +1,5 @@
 -r requirements.txt
 pytest>=7
+pytest-timeout>=2
 ruff>=0.5
 pyinstaller>=6; sys_platform == "win32"

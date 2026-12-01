@@ -111,7 +111,6 @@ async def _phone(idx, url, rate, t_start, t_win0, t_win1, out, probe_log, batch=
         now = pc()
         if now >= t_win1:
             break
-        in_win = t_win0 <= now < t_win1
         a = phase + tick * 0.05
         msgs = [{"type": "stick", "stick": "left" if tick % 2 else "right",
                  "x": round(0.8 * math.cos(a) + rng.uniform(-0.02, 0.02), 4),
@@ -144,7 +143,9 @@ async def _phone(idx, url, rate, t_start, t_win0, t_win1, out, probe_log, batch=
                 if probe_log is not None and sub.get("trigger") == "left":
                     probe_log[sub["value"]] = t
             await sio.emit("input", m)
-            if in_win:
+            # Count by this message's own stamp, the same rule the server uses for "received";
+            # judging by the tick start miscounted the last message of a tick straddling the edge.
+            if t_win0 <= t < t_win1:
                 sent += 1
         tick += 1
         next_t += period

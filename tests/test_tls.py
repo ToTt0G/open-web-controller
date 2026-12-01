@@ -123,3 +123,20 @@ def test_connection_info_exposed(tmp_path):
         for fn in app.template_context_processors[None]:
             ctx.update(fn())
     assert ctx["secure_join"] is True and ctx["tls_mode"] == "trusted"
+
+
+def test_cert_cache_survives_a_briefly_locked_file_on_windows(tmp_path, monkeypatch):
+    """Antivirus/indexer locks on a just-written file must not drop trusted mode to HTTP."""
+    real_replace, calls = net.os.replace, {"n": 0}
+
+    def flaky_replace(src, dst):
+        calls["n"] += 1
+        if calls["n"] <= 3:
+            raise PermissionError(13, "The process cannot access the file because it is being used")
+        real_replace(src, dst)
+
+    monkeypatch.setattr(net.os, "replace", flaky_replace)
+    monkeypatch.setattr(net.time, "sleep", lambda s: None)
+    plan = net.plan_tls("auto", str(tmp_path), IP, fetch=fake_fetch(make_pair()), resolver=lambda *a: True)
+    assert plan.mode == "trusted"
+    assert calls["n"] >= 5
