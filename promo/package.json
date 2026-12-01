@@ -1,0 +1,37 @@
+{
+  "name": "owc-promo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Remotion promo video for Open Web Controller",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "studio": "npm run sync && remotion studio src/index.ts",
+    "sync": "node scripts/sync-assets.mjs",
+    "capture": "node capture-shots.mjs",
+    "audio": "node scripts/audio.mjs",
+    "audio:mux": "node scripts/audio.mjs --mux",
+    "render:mp4": "npm run sync && node scripts/render.mjs mp4",
+    "render:gif": "node scripts/render.mjs gif",
+    "render": "npm run sync && node scripts/render.mjs all",
+    "build:all": "npm run capture && npm run render"
+  },
+  "dependencies": {
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "@remotion/bundler": "4.0.548",
+    "@remotion/cli": "4.0.548",
+    "@remotion/renderer": "4.0.548",
+    "@remotion/three": "4.0.548",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
+    "remotion": "4.0.548",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.18",
+    "@types/three": "0.187.0",
+    "playwright-core": "1.65.1",
+    "typescript": "5.9.3"
+  }
+}

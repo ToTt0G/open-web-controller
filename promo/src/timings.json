@@ -1,0 +1,33 @@
+{
+  "_doc": "Single source of timing for the video (src/*.tsx) and the soundtrack (audio/generate.py). Frames at 30 fps. Scene event offsets are relative to the scene's `from`.",
+  "fps": 30,
+  "durationInFrames": 1120,
+  "music": {
+    "_doc": "Tempo grid: the title card is beat 0. 123.7 BPM puts the hero shatter on beat 39 (-50 ms) and the end card on beat 58.",
+    "bpm": 123.7,
+    "beat0Frame": 106
+  },
+  "scenes": {
+    "coldOpen": { "from": 0, "dur": 112, "events": { "arrive": 4, "screenOn": 22, "screenOnEnd": 34, "line1": 16, "line2": 50, "exit": 92, "flash": 108 } },
+    "title": { "from": 106, "dur": 112, "events": { "ringDraw": [2, 7, 12, 17], "spin": 18, "letters": 14, "dot": 30, "sweep": 36, "tagline": 44, "subline": 62, "exit": 98 } },
+    "join": {
+      "from": 214,
+      "dur": 224,
+      "events": { "scan": 10, "flyIn": 22, "beam": 50, "beamEnd": 70, "lock": 62, "lockEnd": 74, "sit": 92, "join": [96, 116, 128, 140], "play": 150, "bounceStep": 4, "exit": 200 }
+    },
+    "controls": { "from": 432, "dur": 96, "events": { "enter": 0, "exit": 84 } },
+    "feel": { "from": 524, "dur": 112, "events": { "rumble": [[8, 22], [28, 40]], "gyro": 52, "crosshair": 54, "exit": 100 } },
+    "zeroCert": {
+      "from": 632,
+      "dur": 158,
+      "events": { "card": 0, "strike": 22, "strikeEnd": 34, "shatter": 40, "phoneIn": 50, "iconDrop": 84, "iconLand": 5, "landed": 10, "typeStart": 102, "typeEnd": 128, "exit": 146 }
+    },
+    "platforms": { "from": 786, "dur": 86, "events": { "cards": [6, 14], "exit": 76 } },
+    "latency": { "from": 868, "dur": 86, "events": { "pill": 4, "graph": 10, "exit": 76 } },
+    "end": {
+      "from": 950,
+      "dur": 170,
+      "events": { "ringDraw": [2, 6, 10, 14], "dot": 22, "tagline": 20, "chips": [34, 37, 40, 43, 46], "typeStart": 52, "typeEnd": 80, "cta": 86, "sweeps": [60, 130] }
+    }
+  }
+}
