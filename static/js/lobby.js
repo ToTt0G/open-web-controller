@@ -99,7 +99,8 @@
     // Players: a tile per slot. Lit when someone is in, flashes on their input.
     // ------------------------------------------------------------------
 
-    const SLOT_LIMIT = 8;      // the most phone slots any server offers (and the number of player colours)
+    const SLOT_LIMIT = 8;
+    const PC_LIMIT = 8;        // PC controllers the server counts at most (it clamps too)      // the most phone slots any server offers (and the number of player colours)
     const PS_TIP = 'PlayStation-style pad. Steam and most modern games see it; older Xbox-only games see at most 4 controllers.';
 
     const list = $('#players');
@@ -108,7 +109,24 @@
         pc: 0,                 // controllers plugged into the PC: listed first, phones are numbered after them
         pcNames: [],
         padTypes: {},          // slot -> 'xbox' | 'ds4' | ... for the live pads
+        display: {},           // slot -> player number from the server (live slots; newer servers)
     };
+
+    /** Player number for a phone slot: the server's number while the slot is live (it follows the
+     *  game's Xbox order on Windows and stays put when PC controllers come and go), otherwise the
+     *  PC controllers plus the slot, moved past any number a live slot already shows. */
+    function numberOf(n) {
+        const d = Math.floor(Number(host.display[n]));
+        if (d >= 1) return d;
+        const used = new Set();
+        for (let i = 1; i <= host.max; i += 1) {
+            const v = Math.floor(Number(host.display[i]));
+            if (v >= 1) used.add(v);
+        }
+        let k = host.pc + n;
+        while (used.has(k)) k += 1;
+        return k;
+    }
     let players = {};          // slot -> tile state
     let occupancy = {};        // slot -> phones on it, as last reported
 
@@ -140,15 +158,17 @@
             frag.appendChild(el);
         }
         for (let n = 1; n <= host.max; n += 1) {
-            const el = tile(host.pc + n);
+            const number = numberOf(n);
+            const el = tile(number);
             const old = players[n];
             el.dataset.slot = String(n);
             const glow = make('span', 'player-glow');
             const shared = make('span', 'player-shared');
             const tag = make('span', 'player-tag', 'PS');
-            el.append(glow, make('b', '', String(host.pc + n)), shared, tag);
+            const num = make('b', '', String(number));
+            el.append(glow, num, shared, tag);
             frag.appendChild(el);
-            next[n] = { el, glow, shared, tag, count: -1, energy: old ? old.energy : 0, shown: -1 };
+            next[n] = { el, glow, num, shared, tag, number, count: -1, energy: old ? old.energy : 0, shown: -1 };
         }
         const total = host.pc + host.max;
         list.style.setProperty('--cols', String(total <= 4 ? total : Math.max(4, Math.ceil(total / 2))));
@@ -168,11 +188,18 @@
                 if (ps) p.el.title = PS_TIP;
                 else p.el.removeAttribute('title');
             }
-            if (count === p.count) continue;
+            const number = numberOf(n);
+            const renumber = number !== p.number;
+            if (renumber) {
+                p.number = number;
+                p.num.textContent = String(number);
+                p.el.classList.toggle('is-wide', number > 9);
+            }
+            if (count === p.count && !renumber) continue;
             const joined = animate && count > 0 && p.count === 0;
             p.count = count;
             p.el.classList.toggle('is-on', count > 0);
-            p.el.setAttribute('aria-label', `Player ${host.pc + n}, ${count === 0 ? 'waiting' : count === 1 ? 'connected' : count + ' phones sharing'}`);
+            p.el.setAttribute('aria-label', `Player ${number}, ${count === 0 ? 'waiting' : count === 1 ? 'connected' : count + ' phones sharing'}`);
             p.shared.hidden = count < 2;
             p.shared.textContent = '×' + count;
             if (count === 0 && p.energy > 0) { p.energy = 0; schedule(); }
@@ -193,7 +220,7 @@
         const max = Math.floor(Number(info.players_max));
         if (max >= 1 && max <= SLOT_LIMIT && max !== host.max) { host.max = max; layout = true; }
         if (info.pc_controllers !== undefined) {
-            const pc = clamp(Math.floor(Number(info.pc_controllers)) || 0, 0, 8);
+            const pc = clamp(Math.floor(Number(info.pc_controllers)) || 0, 0, PC_LIMIT);
             if (pc !== host.pc) { host.pc = pc; layout = true; }
         }
         if (Array.isArray(info.pc_controller_names)) {
@@ -204,6 +231,11 @@
             const types = {};
             for (let n = 1; n <= SLOT_LIMIT; n += 1) types[n] = info.pad_types[n] !== undefined ? info.pad_types[n] : info.pad_types[String(n)];
             host.padTypes = types;
+        }
+        if (info.display && typeof info.display === 'object') {
+            const shown = {};
+            for (let n = 1; n <= SLOT_LIMIT; n += 1) shown[n] = info.display[n] !== undefined ? info.display[n] : info.display[String(n)];
+            host.display = shown;
         }
         if (layout) build();
         else renderPlayers(true);

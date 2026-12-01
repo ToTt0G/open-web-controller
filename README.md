@@ -221,7 +221,7 @@ python app.py [--host 0.0.0.0] [--port 5000] [--backend auto|vigem|uinput|demo]
 | `--backend` | `auto` | `vigem` (Windows), `uinput` (Linux), `demo` (no driver), or `auto` to pick the right one. |
 | `--max-players` | `8` | How many phone slots there are, from 1 to 8. |
 | `--pad-type` | `auto` | Windows only. `auto` gives Xbox 360 pads while Windows has a free Xbox slot and PlayStation-style pads after that. `xbox` or `ds4` forces one kind for every phone. See [Mixing PC controllers and phones](#mixing-pc-controllers-and-phones). |
-| `--pc-controllers` | detected | How many controllers are plugged into the PC, for the lobby and the player numbers. Set it only if the detected number is wrong. |
+| `--pc-controllers` | detected | How many controllers are plugged into the PC (0 to 8), for the lobby and the player numbers. Set it only if the detected number is wrong. |
 | `--tls` | `auto` | How phones connect. `auto` uses trusted zero-certificate HTTPS and falls back to HTTP. See [connection modes](#installable-app-zero-certificates). |
 | `--cert`, `--key` | none | Your own certificate and key files, for `--tls custom`. |
 | `--no-https` | off | Shorthand for `--tls http`. |
@@ -313,9 +313,11 @@ Start Open Web Controller again. The banner should say `Gamepad backend: uinput`
 
 ## Mixing PC controllers and phones
 
-Phones join next to the controllers already plugged into your PC. There is nothing to set up: the server counts the real controllers, the lobby shows them first as "PC" tiles, and phones are numbered after them. With three controllers on the PC, the first phone is player 4.
+Phones join next to the controllers already plugged into your PC. There is nothing to set up: the server counts the real controllers, the lobby shows them first as "PC" tiles, and phones are numbered after them. With three controllers on the PC, the first phone is usually player 4.
 
-On Windows the server counts Xbox-type (XInput) controllers, because those are the ones that take up Xbox slots. If the lobby shows the wrong number, set it with `--pc-controllers N`.
+On Windows the server counts Xbox-type (XInput) controllers, because those are the ones that take up Xbox slots. If the lobby shows the wrong number, set it with `--pc-controllers N` (0 to 8).
+
+The player number on a phone and in the lobby comes from the server and stays the same while the phone is on that slot, even if a PC controller is switched off or plugged in. On Windows, a phone with an Xbox pad shows the number Windows gave that pad, which is the order games that use Xbox controllers see. For PlayStation-style pads, and on Linux, the number is a best guess: games may count them in a different order.
 
 Up to eight phones can join. What each one becomes depends on the system:
 
@@ -678,7 +680,7 @@ If the pad shows up there but not in the game:
 - **Steam games:** open **Steam → Settings → Controller** and enable Steam Input for Xbox controllers, or right-click the game → **Properties → Controller** and set the override to "Enable Steam Input". If the game already has native Xbox support and inputs arrive doubled, set it to "Disable Steam Input" instead.
 - **Non-Steam games and emulators:** select the Xbox 360 / XInput controller in the game's own input settings. Adding the game to Steam as a non-Steam game also lets Steam Input handle it.
 - **Start the server first.** Some games only look for controllers at launch. Connect the phones, then start the game.
-- **Player order.** Controllers plugged into the PC come first and phones are numbered after them. The lobby shows the same order.
+- **Player order.** On Windows, phones with Xbox pads show the number the game uses. For PlayStation-style pads and on Linux the number is a best guess; check the game's own controller list if it matters.
 - **Players 5 and up are missing.** On Windows those are PlayStation-style pads, and games that only support Xbox controllers stop at four. See [Game compatibility](#game-compatibility).
 
 </details>

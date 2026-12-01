@@ -62,8 +62,8 @@ Lobby screens only. Joins the room that receives `controller_input`.
 | Event | Payload | Sent to |
 | --- | --- | --- |
 | `server_info` | `{version: str, backend: str, players_max: int}` | Each client on connect |
-| `host_info` | `{players_max: int, pc_controllers: int, pc_controller_names: [str], pad_types: {"1": type\|null, ..., "<players_max>": type\|null}}` | Each client (phones and lobby screens) on connect and on `join_lobby`; everyone whenever it changes |
-| `controller_assigned` | `{controller: int, success: bool, backend: str, pad_type: type\|null, auto_assigned?: bool, error?: str}` | The phone that connected or switched slot |
+| `host_info` | `{players_max: int, pc_controllers: int, pc_controller_names: [str], pad_types: {"1": type\|null, ..., "<players_max>": type\|null}, display: {"1": int\|null, ...}}` | Each client (phones and lobby screens) on connect and on `join_lobby`; everyone whenever it changes |
+| `controller_assigned` | `{controller: int, success: bool, backend: str, pad_type: type\|null, display: int\|null, auto_assigned?: bool, error?: str}` | The phone that connected or switched slot |
 | `controller_status` | `{"1": n, ..., "<players_max>": n}` where `n` is the number of phones on that slot | Everyone, whenever it changes |
 | `client_count` | `int`, the number of connected phones (lobby screens excluded) | Everyone, whenever it changes |
 | `rumble` | `{controller: int, large: float, small: float}` with motor strengths from 0 to 1 | The phones on that slot |
@@ -72,7 +72,9 @@ Lobby screens only. Joins the room that receives `controller_input`.
 
 `type` is the kind of virtual gamepad that is plugged in for a slot: `"xbox"` (Windows, virtual Xbox 360), `"ds4"` (Windows, virtual DualShock 4), `"uinput"` (Linux, Xbox-style) or `"demo"`; `null` when the slot has no gamepad right now. On Windows (`--pad-type auto`, the default) a new gamepad is an Xbox 360 pad while XInput has a free user index, counting real Xbox controllers and our own pads (XInput has 4 in total), and a DualShock 4 after that. Steam (with PlayStation configuration support), SDL games and most emulators see all of them; games that only speak XInput see at most 4 controllers in total. `--pad-type xbox` or `ds4` forces one type.
 
-`pc_controllers` is the number of game controllers attached to the PC itself that are not Open Web Controller's (Windows: connected XInput controllers minus ours; Linux: `/dev/input` gamepads, when python-evdev can read them; `--pc-controllers N` overrides detection). The server checks every 3 s and sends `host_info` when the number changes. `pc_controller_names` has one entry per controller (generic names on Windows). Games usually number the PC's controllers first, so clients show phone slot `n` as player `pc_controllers + n`; the server keeps slots 1..`players_max`.
+`pc_controllers` is the number of game controllers attached to the PC itself that are not Open Web Controller's (Windows: connected XInput controllers minus ours; Linux: `/dev/input` gamepads, when python-evdev can read them; `--pc-controllers N` overrides detection). It is 0 to 8. The server checks every 3 s and sends `host_info` when the number changes. `pc_controller_names` has one entry per controller (generic names on Windows).
+
+`display` is the player number to show for each slot, `null` when the slot has no gamepad. The server picks it when the slot's gamepad is created and keeps it until the slot empties, so PC controllers coming and going never renumber live players. On Windows an Xbox 360 pad gets the XInput user index it appeared at, plus one: the order games that use XInput see. Other pads (DualShock 4, Linux, demo) get a best guess: `pc_controllers` at that moment, plus the live slots before it, plus one, moved past any number already in use. Clients from older servers without `display` show slot `n` as `pc_controllers + n`. The server keeps slots 1..`players_max`.
 
 `success: false` in `controller_assigned` means the virtual gamepad for that slot could not be created (for example the driver is missing). `error` carries the reason.
 
@@ -114,6 +116,7 @@ Once the server is shutting down (`POST /shutdown`), it creates no new gamepads:
   "pc_controllers": 3,
   "pc_controller_names": ["Xbox controller", "Xbox controller", "Xbox controller"],
   "pad_types": {"1": "xbox", "2": "ds4", "3": null, "4": null, "5": null, "6": null, "7": null, "8": null},
+  "display": {"1": 4, "2": 5, "3": null, "4": null, "5": null, "6": null, "7": null, "8": null},
   "join_url": "https://192-168-1-42.local-ip.sh:5000",
   "fallback_url": "http://192.168.1.42:5001",
   "tls_mode": "trusted",

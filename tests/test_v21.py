@@ -110,16 +110,26 @@ def make_vigem(real: int = 0, pad_type: str = "auto", xinput: bool = True):
 @pytest.fixture(autouse=True)
 def _x360_unplug(monkeypatch):
     """Closing a fake X360 pad unplugs it from the fake XInput (vgamepad does that in __del__)."""
-    orig = backends.VigemPad.close
+    orig = backends.VigemPad._close
 
     def patched(self):
         target = getattr(self, "pad", None)
-        orig(self)
         vg = getattr(self, "vg", None)
-        if vg is not None and target in getattr(vg, "live_x360", []):
-            vg.live_x360.remove(target)
+        cb = self.on_closed
 
-    monkeypatch.setattr(backends.VigemPad, "close", patched)
+        def unplug(*args):  # vgamepad unplugs as the target is dropped, before on_closed runs
+            if vg is not None and target in getattr(vg, "live_x360", []):
+                vg.live_x360.remove(target)
+            if cb is not None:
+                cb(*args)
+
+        self.on_closed = unplug
+        try:
+            orig(self)
+        finally:
+            self.on_closed = cb
+
+    monkeypatch.setattr(backends.VigemPad, "_close", patched)
 
 
 def types_of(hub):
@@ -367,7 +377,7 @@ def test_host_info_on_connect_and_on_change(make_env):
     lobby.emit("join_lobby")
     info = received(lobby)["host_info"][0]
     assert info == {"players_max": 8, "pc_controllers": 1, "pc_controller_names": ["Xbox Wireless Controller"],
-                    "pad_types": {str(n): None for n in range(1, 9)}}
+                    "pad_types": {str(n): None for n in range(1, 9)}, "display": {str(n): None for n in range(1, 9)}}
 
     phone = connect()
     got = received(phone)

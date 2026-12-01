@@ -1102,12 +1102,14 @@
     };
 
     const SLOT_LIMIT = 8;      // the most slots any server offers (and the number of player colours)
+    const PC_LIMIT = 8;        // PC controllers the server counts at most (it clamps too)
 
     const game = {
         me: 0,                 // my slot, 0 until assigned
         max: SLOT_LIMIT,       // slots this server offers (server_info / host_info: players_max)
         pc: 0,                 // controllers plugged into the PC; they are numbered before the phones
         padTypes: {},          // slot -> 'xbox' | 'ds4' | ... for the live pads (host_info)
+        display: {},           // slot -> player number from the server (host_info / controller_assigned)
         myPad: '',             // my own pad type (controller_assigned), until host_info says otherwise
         occupancy: {},
         haveStatus: false,
@@ -1145,9 +1147,20 @@
             (game.me ? `Player ${shown(game.me)}. ` : '') + (text ? text.replace('…', '') : 'Connected') + '. Open settings');
     }
 
-    /** The number people see. Controllers plugged into the PC come first, phones are counted after them. */
+    /** The number people see. Newer servers send it per live slot (on Windows it is the game's Xbox
+     *  order, and it stays put while PC controllers come and go). Otherwise: the PC controllers come
+     *  first and phones are counted after them, moved past any number a live slot already shows. */
     function shown(slot) {
-        return game.pc + slot;
+        const d = Math.floor(Number(game.display[slot]));
+        if (d >= 1) return d;
+        const used = new Set();
+        for (let i = 1; i <= game.max; i += 1) {
+            const v = Math.floor(Number(game.display[i]));
+            if (v >= 1) used.add(v);
+        }
+        let k = game.pc + slot;
+        while (used.has(k)) k += 1;
+        return k;
     }
 
     /** One button per slot the server offers, in two rows (one row for four or fewer). */
@@ -1197,8 +1210,8 @@
         ui.pcNote.hidden = game.pc === 0;
         if (game.pc > 0) {
             ui.pcNote.textContent = game.pc === 1
-                ? 'Player 1 is the controller on the PC.'
-                : `Players 1 to ${game.pc} are the controllers on the PC.`;
+                ? '1 controller is plugged into the PC.'
+                : `${game.pc} controllers are plugged into the PC.`;
         }
         ui.padNote.hidden = !(game.me && padTypeOf(game.me) === 'ds4');
     }
@@ -1219,12 +1232,17 @@
         const max = Math.floor(Number(info.players_max));
         if (max >= 1 && max <= SLOT_LIMIT && max !== game.max) { game.max = max; layout = true; }
         if (info.pc_controllers !== undefined) {
-            game.pc = clamp(Math.floor(Number(info.pc_controllers)) || 0, 0, 16);
+            game.pc = clamp(Math.floor(Number(info.pc_controllers)) || 0, 0, PC_LIMIT);
         }
         if (info.pad_types && typeof info.pad_types === 'object') {
             const types = {};
             for (let n = 1; n <= game.max; n += 1) types[n] = info.pad_types[n] !== undefined ? info.pad_types[n] : info.pad_types[String(n)];
             game.padTypes = types;
+        }
+        if (info.display && typeof info.display === 'object') {
+            const shownBy = {};
+            for (let n = 1; n <= SLOT_LIMIT; n += 1) shownBy[n] = info.display[n] !== undefined ? info.display[n] : info.display[String(n)];
+            game.display = shownBy;
         }
         if (layout) buildSlots();
         renderIdentity();
@@ -1719,6 +1737,7 @@
 
             const first = game.me === 0;
             game.myPad = typeof data.pad_type === 'string' ? data.pad_type : '';
+            if (data.display !== undefined) game.display = { ...game.display, [n]: data.display };
             const changed = setPlayer(n);
 
             // Remember it for the next handshake. Getting a previous slot back is the server's call
