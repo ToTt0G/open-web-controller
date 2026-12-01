@@ -77,5 +77,6 @@ select = ["E", "F", "W", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-m 'not perf'"
 markers = ["perf: real-socket latency benchmarks (slow; run with -m perf)"]
