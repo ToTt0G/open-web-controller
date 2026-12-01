@@ -126,11 +126,19 @@ body {
     overflow-wrap: anywhere;
 }
 
-/* ---------- Players: four tiles, lit when someone is in ---------- */
+/* ---------- Players: a tile per slot in two rows, lit when someone is in ---------- */
 
+/* --cols comes from lobby.js (4 for eight phones; more when controllers on the PC are listed too).
+   Tiles shrink only when a row would otherwise outgrow the column. */
 .players {
-    display: flex;
-    gap: 1.2rem;
+    --cols: 4;
+    --gap: 1.2rem;
+    --tile-max: 7.5rem;
+    --avail: 46rem;
+    --tile: min(var(--tile-max), calc((var(--avail) - (var(--cols) - 1) * var(--gap)) / var(--cols)));
+    display: grid;
+    grid-template-columns: repeat(var(--cols), var(--tile));
+    gap: var(--gap);
     margin: 1.6rem 0 0;
     padding: 0;
     list-style: none;
@@ -141,27 +149,43 @@ body {
     position: relative;
     display: grid;
     place-items: center;
-    width: 7.5rem;
-    height: 7.5rem;
-    border-radius: 1.8rem;
+    width: var(--tile);
+    height: var(--tile);
+    border-radius: calc(var(--tile) * .24);
     border: .12rem solid var(--ink-600);
     font-family: var(--font-display);
     font-weight: 800;
-    font-size: 3.4rem;
+    font-size: calc(var(--tile) * .45);
     line-height: 1;
     color: var(--ink-600);
     transition: background 300ms var(--ease), border-color 300ms var(--ease), color 300ms var(--ease), transform 300ms var(--spring);
+}
+
+.player.is-wide {
+    font-size: calc(var(--tile) * .38);
+    letter-spacing: -.04em;
 }
 
 .player[data-slot="1"] { --c: var(--p1); }
 .player[data-slot="2"] { --c: var(--p2); }
 .player[data-slot="3"] { --c: var(--p3); }
 .player[data-slot="4"] { --c: var(--p4); }
+.player[data-slot="5"] { --c: var(--p5); }
+.player[data-slot="6"] { --c: var(--p6); }
+.player[data-slot="7"] { --c: var(--p7); }
+.player[data-slot="8"] { --c: var(--p8); }
 
 .player.is-on {
     background: var(--c);
     border-color: var(--c);
     color: var(--ink-950);
+}
+
+/* A controller plugged into the PC: present, not ours, nothing to do with it. */
+.player.is-pc {
+    background: var(--ink-800);
+    border-color: var(--ink-800);
+    color: var(--fog-400);
 }
 
 .player.just-joined {
@@ -177,7 +201,7 @@ body {
 .player-glow {
     position: absolute;
     inset: -.5rem;
-    border-radius: 2.2rem;
+    border-radius: calc(var(--tile) * .24 + .4rem);
     border: .22rem solid var(--c);
     box-shadow: 0 0 2.6rem color-mix(in srgb, var(--c) 60%, transparent);
     opacity: 0;
@@ -198,6 +222,22 @@ body {
     font-weight: 700;
     font-size: .95rem;
     text-align: center;
+}
+
+/* "PC" on a PC controller, "PS" on a PlayStation-style pad. A mark under the number, nothing more. */
+.player-tag {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--tile) * .085);
+    font-family: var(--font-text);
+    font-weight: 700;
+    font-size: max(9px, calc(var(--tile) * .12));
+    letter-spacing: .1em;
+    text-indent: .1em;
+    text-align: center;
+    color: currentColor;
+    opacity: .75;
 }
 
 .lobby.is-offline .players {
@@ -382,8 +422,7 @@ body {
     .join h1 { font-size: 2.2rem; }
     .qr { width: min(18rem, 78vw); height: min(18rem, 78vw); padding: 1.1rem; }
     .url { font-size: 1.15rem; white-space: normal; overflow-wrap: anywhere; }
-    .players { gap: .7rem; margin-top: .6rem; }
-    .player { width: 4.2rem; height: 4.2rem; border-radius: 1.1rem; font-size: 1.9rem; }
+    .players { --gap: .7rem; --tile-max: 4.2rem; --avail: min(46rem, 100vw - 2.4rem); margin-top: .6rem; }
     .top .wordmark { font-size: 1rem; }
     .foot { justify-content: center; }
 }

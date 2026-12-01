@@ -128,7 +128,7 @@ def test_failed_slot_switch_keeps_working_pad():
     c.emit("select_controller", {"controller": 2})
     reply = assigned(c)
     assert reply["success"] is False and "broken" in reply["error"]
-    assert hub.status() == {"1": 1, "2": 0, "3": 0, "4": 0}
+    assert hub.status() == {"1": 1, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0}
     assert 1 in hub.pads and 2 not in hub.pads
     c.emit("input", {"type": "button", "button": "b", "pressed": True})
     assert backend.pads[1].state.buttons == {"a", "b"}  # old pad still live and receiving
@@ -162,7 +162,7 @@ def test_reconnect_reclaims_own_slot_and_drops_stale_socket(env):
     # phone A reconnects before its old socket timed out
     a2 = connect(auth={"device": "phone-a", "slot": 1})
     assert assigned(a2)["controller"] == 1
-    assert hub.status() == {"1": 1, "2": 1, "3": 0, "4": 0}
+    assert hub.status() == {"1": 1, "2": 1, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0}
     assert backend.pads[1].state.buttons == frozenset()  # stale socket's held input released
 
 
@@ -176,7 +176,7 @@ def test_reconnect_never_silently_shares_someone_elses_pad(env):
     assert assigned(c)["controller"] == 1
     a2 = connect(auth={"device": "phone-a", "slot": 1})
     assert assigned(a2)["controller"] == 3
-    assert hub.status() == {"1": 1, "2": 1, "3": 1, "4": 0}
+    assert hub.status() == {"1": 1, "2": 1, "3": 1, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0}
 
 
 def test_bad_auth_is_ignored(env):

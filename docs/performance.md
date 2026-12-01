@@ -138,6 +138,22 @@ frame, so batching saves little here. The real gain is correctness: several vola
 row lose every packet after the first. It also means one backend update per frame when both
 sticks and a trigger move together.
 
+### v2.1.0 check (8 player slots, PC-controller polling)
+
+`python -m bench.run --clients 1,8 --seconds 5 --label v21-check` (`v21-check.json`, load avg ~8.6):
+
+| Phones | apply p50 | p95 | p99 | ping p50 | lobby p50 / p99 | drops |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 (final) | 0.91 | 1.57 | 1.96 | 1.39 | 10.7 / 19.3 | 0 |
+| 1 (v2.1) | 0.91 | 1.57 | 2.02 | 1.43 | 9.3 / 18.9 | 0 |
+| 8 (final) | 0.70 | 2.09 | 3.25 | 0.95 | 11.3 / 19.9 | 0 |
+| 8 (v2.1) | 0.87 | 2.19 | 2.96 | 1.44 | 11.8 / 19.3 | 0 |
+
+Server CPU at 8 phones read 47 % here vs 27 % in `final.json`, but a paired A/B against the 2.0 code
+under the same load gave 40 % / 40 % (2.0) and 40 % / 39 % (2.1): the difference is host load, not
+this release. Nothing on the input path changed; host-controller detection runs on its own thread
+every 3 s and `host_info` is only computed on connect, slot changes and poll changes.
+
 ## Where the time goes now
 
 In a py-spy profile at 32 phones:

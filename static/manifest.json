@@ -2,7 +2,7 @@
     "id": "/",
     "name": "Open Web Controller",
     "short_name": "OWC Pad",
-    "description": "Turn any phone into an Xbox-style gamepad for your PC. Sticks, triggers, rumble and up to four players, with no app to install.",
+    "description": "Turn any phone into an Xbox-style gamepad for your PC. Sticks, triggers, rumble and up to eight players, with no app to install.",
     "lang": "en",
     "dir": "ltr",
     "start_url": "/",

@@ -8,7 +8,7 @@
 
 <p>
 A free, open-source <b>virtual gamepad</b> that runs in the phone's browser.<br>
-Scan a QR code on the TV, and up to four phones become Xbox-style controllers for couch co-op on Windows and Linux.<br>
+Scan a QR code on the TV, and up to eight phones become gamepads for couch co-op on Windows and Linux, next to the controllers already plugged into your PC.<br>
 No app store, no accounts, <b>no certificates to install</b>: it opens as a trusted HTTPS page you can add to your home screen.
 </p>
 
@@ -25,6 +25,7 @@ No app store, no accounts, <b>no certificates to install</b>: it opens as a trus
 <a href="#quick-start"><b>Quick start</b></a> ·
 <a href="#features">Features</a> ·
 <a href="#installable-app-zero-certificates">Install as an app</a> ·
+<a href="#mixing-pc-controllers-and-phones">Eight players</a> ·
 <a href="#controls">Controls</a> ·
 <a href="#how-it-works">How it works</a> ·
 <a href="#troubleshooting">Troubleshooting</a>
@@ -48,12 +49,13 @@ No app store, no accounts, <b>no certificates to install</b>: it opens as a trus
 
 Four friends on the couch, one gamepad in the drawer. Everybody has a phone.
 
-Open Web Controller turns those phones into gamepads. Your PC runs a small server and shows a lobby with a QR code. Each player scans it, a controller opens in their browser, and the game sees a standard Xbox 360 pad for every player. Nobody installs an app, creates an account or pairs anything over Bluetooth.
+Open Web Controller turns those phones into gamepads. Your PC runs a small server and shows a lobby with a QR code. Each player scans it, a controller opens in their browser, and the game sees a standard gamepad for every player. Nobody installs an app, creates an account or pairs anything over Bluetooth.
 
 And nobody taps through a "your connection is not private" warning. The QR code opens a properly trusted `https://` address, so adding the controller to the home screen, keeping the screen awake and gyro aim work on the first try. [How that works](#installable-app-zero-certificates).
 
 - **For game night:** hand out controllers by pointing at the TV.
 - **For the spare-controller problem:** your phone is the second, third and fourth pad.
+- **For a full room:** up to eight phones, mixed with the controllers you already own.
 - **For tinkerers:** a small Flask + Socket.IO codebase with a documented protocol, a driver-free demo mode and an MIT license.
 
 ## Features
@@ -61,7 +63,7 @@ And nobody taps through a "your connection is not private" warning. The QR code 
 <table>
 <tr>
 <td width="33%" valign="top"><b>Scan and play</b><br>The lobby on your TV shows a QR code. Scan it and the controller opens in the browser. No app store, no pairing.</td>
-<td width="33%" valign="top"><b>Up to 4 players</b><br>Each phone takes a player slot with its own colour. The lobby lights up as people join and press buttons.</td>
+<td width="33%" valign="top"><b>Up to 8 players</b><br>Each phone takes a player slot with its own colour. The lobby lights up as people join and press buttons.</td>
 <td width="33%" valign="top"><b>Installable, zero certificates</b><br>Phones open a trusted HTTPS link. No warnings, no CA to install. Add it to the home screen and it behaves like a native app.</td>
 </tr>
 <tr>
@@ -71,7 +73,7 @@ And nobody taps through a "your connection is not private" warning. The QR code 
 </tr>
 <tr>
 <td valign="top"><b>Low latency on your LAN</b><br>Inputs travel over a WebSocket (Socket.IO) straight to your PC. A live badge shows your connection's round-trip time.</td>
-<td valign="top"><b>A real Xbox 360 pad</b><br>Games see a standard XInput controller through ViGEmBus on Windows and an Xbox-style uinput device on Linux.</td>
+<td valign="top"><b>Real gamepads, next to yours</b><br>Games see Xbox 360 pads (XInput) through ViGEmBus on Windows and uinput on Linux. Phones join after the controllers plugged into the PC, and switch to PlayStation-style pads when Windows runs out of Xbox slots.</td>
 <td valign="top"><b>Windows, Linux and a demo mode</b><br>ViGEm on Windows, uinput on Linux, and a driver-free demo backend that runs anywhere for testing and UI work.</td>
 </tr>
 <tr>
@@ -88,7 +90,7 @@ And nobody taps through a "your connection is not private" warning. The QR code 
 <td colspan="2" align="center"><img src="docs/media/controller-landscape.png" alt="Phone controller in landscape: left stick, D-pad, right stick, ABXY face buttons, shoulder buttons and triggers"><br><sub>The controller in landscape, lit in your player colour</sub></td>
 </tr>
 <tr>
-<td colspan="2" align="center"><img src="docs/media/lobby.png" alt="TV lobby screen with the join QR code and four player cards showing who is connected"><br><sub>The lobby for your TV: scan to join, watch players light up</sub></td>
+<td colspan="2" align="center"><img src="docs/media/lobby.png" alt="TV lobby screen with the join QR code and player cards showing who is connected"><br><sub>The lobby for your TV: scan to join, watch players light up</sub></td>
 </tr>
 <tr>
 <td width="34%" align="center" valign="top"><img src="docs/media/controller-portrait.png" alt="Phone controller in portrait orientation"><br><sub>Portrait works too</sub></td>
@@ -196,17 +198,18 @@ The QR points at a trusted address like `https://192-168-1-42.local-ip.sh:5000`,
 
 ### 3. Play
 
-Each phone is assigned the next free player slot (1 to 4) and shows up in the lobby. Start your game. It sees one Xbox 360 controller per player.
+Each phone is assigned the next free player slot (1 to 8) and shows up in the lobby. Start your game. It sees one gamepad per player: Xbox 360 pads first, and with more than four controllers on Windows the rest are PlayStation-style. See [Mixing PC controllers and phones](#mixing-pc-controllers-and-phones).
 
 Stop the server with `Ctrl+C`. The virtual controllers are unplugged cleanly.
 
 <details>
-<summary><b>Command-line options and environment variables</b></summary>
+<summary id="command-line-options"><b>Command-line options and environment variables</b></summary>
 
 <br>
 
 ```text
 python app.py [--host 0.0.0.0] [--port 5000] [--backend auto|vigem|uinput|demo]
+              [--max-players N] [--pad-type auto|xbox|ds4] [--pc-controllers N]
               [--tls auto|trusted|http|selfsigned|custom] [--cert PATH --key PATH]
               [--no-https] [--open | --no-open] [--no-qr] [-v] [--version]
 ```
@@ -216,6 +219,9 @@ python app.py [--host 0.0.0.0] [--port 5000] [--backend auto|vigem|uinput|demo]
 | `--host` | `0.0.0.0` | Address to listen on. The default accepts connections from your whole network. |
 | `--port` | `5000` | Port to listen on. If it is busy, the next free port is used and printed. |
 | `--backend` | `auto` | `vigem` (Windows), `uinput` (Linux), `demo` (no driver), or `auto` to pick the right one. |
+| `--max-players` | `8` | How many phone slots there are, from 1 to 8. |
+| `--pad-type` | `auto` | Windows only. `auto` gives Xbox 360 pads while Windows has a free Xbox slot and PlayStation-style pads after that. `xbox` or `ds4` forces one kind for every phone. See [Mixing PC controllers and phones](#mixing-pc-controllers-and-phones). |
+| `--pc-controllers` | detected | How many controllers are plugged into the PC, for the lobby and the player numbers. Set it only if the detected number is wrong. |
 | `--tls` | `auto` | How phones connect. `auto` uses trusted zero-certificate HTTPS and falls back to HTTP. See [connection modes](#installable-app-zero-certificates). |
 | `--cert`, `--key` | none | Your own certificate and key files, for `--tls custom`. |
 | `--no-https` | off | Shorthand for `--tls http`. |
@@ -229,6 +235,9 @@ python app.py [--host 0.0.0.0] [--port 5000] [--backend auto|vigem|uinput|demo]
 | `OWC_BACKEND` | `--backend` |
 | `OWC_PORT` | `--port` |
 | `OWC_HOST` | `--host` |
+| `OWC_MAX_PLAYERS` | `--max-players` |
+| `OWC_PAD_TYPE` | `--pad-type` |
+| `OWC_PC_CONTROLLERS` | `--pc-controllers` |
 | `OWC_TLS` | `--tls` |
 | `OWC_CERT`, `OWC_KEY` | `--cert`, `--key` |
 
@@ -247,7 +256,7 @@ Useful URLs once it is running:
 | `/` | The controller (what phones open) |
 | `/lobby` | The TV screen with QR codes and live player cards |
 | `/setup` | Install help and certificate options for phones |
-| `/status` | JSON: version, backend, connection mode and connected players |
+| `/status` | JSON: version, backend, connection mode, connected players, pad types and PC controllers |
 
 </details>
 
@@ -258,8 +267,8 @@ Useful URLs once it is running:
 
 | Backend | System | What games see | Needs |
 | --- | --- | --- | --- |
-| `vigem` | Windows 10/11 | A real Xbox 360 controller (XInput), with rumble sent back to the phone | [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases/latest) |
-| `uinput` | Linux | An Xbox 360-style gamepad created through `/dev/uinput` (no rumble yet) | The `evdev` module and permission to write `/dev/uinput` ([setup](#linux-setup-devuinput)) |
+| `vigem` | Windows 10/11 | A real Xbox 360 controller (XInput) per phone, or a DualShock 4 once the four Xbox slots are taken. Rumble is sent back to the phone | [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases/latest) |
+| `uinput` | Linux | An Xbox 360-style gamepad per phone, up to eight, created through `/dev/uinput` (no rumble yet) | The `evdev` module and permission to write `/dev/uinput` ([setup](#linux-setup-devuinput)) |
 | `demo` | Anywhere, including macOS | Nothing. Inputs are shown in the lobby, and button changes are logged with `-v` | Nothing |
 
 `auto` picks `vigem` on Windows and `uinput` on Linux. If the driver (or `evdev` on Linux) is missing it falls back to `demo` and prints how to fix it, so the app always starts. The active backend is shown in the startup banner and at `/status`.
@@ -302,17 +311,61 @@ Start Open Web Controller again. The banner should say `Gamepad backend: uinput`
 
 </details>
 
+## Mixing PC controllers and phones
+
+Phones join next to the controllers already plugged into your PC. There is nothing to set up: the server counts the real controllers, the lobby shows them first as "PC" tiles, and phones are numbered after them. With three controllers on the PC, the first phone is player 4.
+
+On Windows the server counts Xbox-type (XInput) controllers, because those are the ones that take up Xbox slots. If the lobby shows the wrong number, set it with `--pc-controllers N`.
+
+Up to eight phones can join. What each one becomes depends on the system:
+
+| System | What each phone becomes |
+| --- | --- |
+| Windows | An Xbox 360 pad while Windows has a free Xbox slot, a PlayStation-style (DualShock 4) pad after that |
+| Linux | An Xbox-style pad, all eight of them. No cap |
+
+**Why the switch on Windows?** Windows' Xbox controller API (XInput) only sees four controllers in total, and the ones plugged into the PC count. A fifth Xbox pad would be invisible to most games. So when the four Xbox slots are full, the next phone becomes a virtual DualShock 4 instead, which games reach through other APIs that have no such limit. This is decided automatically when a phone joins, and the lobby marks those players with a small "PS".
+
+**Example:** three Xbox controllers on the PC, then three phones join.
+
+| Player | Who | The game sees |
+| --- | --- | --- |
+| 1 to 3 | Xbox controllers on the PC | Xbox pads |
+| 4 | Phone 1 | Xbox 360 pad, the last Xbox slot |
+| 5 | Phone 2 | PlayStation-style pad |
+| 6 | Phone 3 | PlayStation-style pad |
+
+All six work in Steam and SDL-based games. A game that only speaks XInput sees players 1 to 4.
+
+The controller on the phone looks the same either way. On a PlayStation-style pad A/B/X/Y act as Cross/Circle/Square/Triangle, LB/RB as L1/R1, LT/RT as L2/R2, View as Share, Menu as Options and Guide as the PS button.
+
+To change the defaults, use `--max-players` and `--pad-type`, listed under [command-line options](#command-line-options).
+
+### Game compatibility
+
+| Where you play | Controllers it sees |
+| --- | --- |
+| Steam | All of them, once PlayStation support is on (see below) |
+| SDL-based games and most emulators | All of them |
+| Older Xbox-only (XInput) games on Windows | Four in total, counting the controllers on the PC |
+| Linux | All of them. Every phone is an Xbox-style pad |
+
+- **Steam:** open **Steam → Settings → Controller** and turn on Steam Input for PlayStation controllers (the exact label varies between Steam versions). Steam then picks up the PlayStation-style pads like any other controller.
+- **How many players a game accepts is up to the game.** Open Web Controller can hand it eight controllers. A game written for four still stops at four.
+- **Party games with 8-player local modes**, Pico Park for example, may work through Steam Input. That is not confirmed for any single game, so try it before game night.
+- **Xbox-only game and more than four people?** The first four controllers play. Two phones can share a slot to take turns on the same pad.
+
 ## How it works
 
 ```mermaid
 flowchart LR
-    P["Phones<br/>browser or installed PWA<br/>up to 4 players"]
+    P["Phones<br/>browser or installed PWA<br/>up to 8 players"]
     S["Open Web Controller<br/>Flask + Socket.IO server<br/>on your PC"]
     B{"Backend"}
     V["ViGEmBus<br/>Windows"]
     U["uinput<br/>Linux"]
     D["demo<br/>no driver"]
-    G["Your game<br/>sees Xbox 360 pads"]
+    G["Your game<br/>sees one gamepad per player"]
     L["Lobby on the TV<br/>QR code + live players"]
 
     P -- "inputs over Wi-Fi<br/>(Socket.IO WebSocket)" --> S
@@ -327,7 +380,7 @@ flowchart LR
 1. The server runs on your PC and serves three pages: the controller, the lobby and the setup guide.
 2. A phone opens the controller page and connects with Socket.IO. The server assigns it a player slot and plugs in a virtual gamepad for that slot.
 3. Every touch becomes a small message (`button`, `stick` or `trigger`). The server validates it and applies it to the virtual gamepad.
-4. The game reads that gamepad like any wired Xbox 360 controller. When the game rumbles the pad, the server sends that back to the phone.
+4. The game reads that gamepad like any wired controller. When the game rumbles the pad, the server sends that back to the phone.
 
 Inputs go straight from phone to PC and never leave your network. The full message format is in [docs/protocol.md](docs/protocol.md) if you want to build your own client.
 
@@ -349,7 +402,7 @@ Inputs go straight from phone to PC and never leave your network. The full messa
 
 Press as many buttons at once as you have fingers. The settings sheet on the phone lets you:
 
-- pick your player slot (1 to 4)
+- pick your player slot (1 to 8)
 - choose whether the stick or the D-pad sits under your left thumb, or flip the whole pad for left-handed play
 - resize the buttons and tune stick dead zone and sensitivity
 - turn on gyro aim, re-centre it and flip its axes
@@ -616,7 +669,7 @@ Log out and back in (group changes only apply to new sessions), then check with 
 
 First find out whether the PC sees the pad at all:
 
-- **Windows:** press `Win+R`, run `joy.cpl`. You should see one "Xbox 360 Controller" per connected player.
+- **Windows:** press `Win+R`, run `joy.cpl`. You should see one "Xbox 360 Controller" per connected player. PlayStation-style pads are listed as "Wireless Controller".
 - **Linux:** run `evtest` and look for "Open Web Controller Pad".
 - **Either:** open <https://hardwaretester.com/gamepad> on the PC and press a button on the phone.
 
@@ -625,7 +678,8 @@ If the pad shows up there but not in the game:
 - **Steam games:** open **Steam → Settings → Controller** and enable Steam Input for Xbox controllers, or right-click the game → **Properties → Controller** and set the override to "Enable Steam Input". If the game already has native Xbox support and inputs arrive doubled, set it to "Disable Steam Input" instead.
 - **Non-Steam games and emulators:** select the Xbox 360 / XInput controller in the game's own input settings. Adding the game to Steam as a non-Steam game also lets Steam Input handle it.
 - **Start the server first.** Some games only look for controllers at launch. Connect the phones, then start the game.
-- **Player order.** Slot 1 on the phone is the first controller plugged in. If you have a physical pad connected too, it may take player 1.
+- **Player order.** Controllers plugged into the PC come first and phones are numbered after them. The lobby shows the same order.
+- **Players 5 and up are missing.** On Windows those are PlayStation-style pads, and games that only support Xbox controllers stop at four. See [Game compatibility](#game-compatibility).
 
 </details>
 
@@ -686,7 +740,15 @@ The server picks the next free port by itself and prints the new URL. To choose 
 
 <br>
 
-There are four slots because XInput supports four controllers. Several phones can share a slot (handy for handing a turn to someone else), but they drive the same gamepad.
+Yes, up to eight phones. Whether all of them show up in the game depends on the game:
+
+- **Steam, SDL-based games and most emulators** see every controller. In Steam, turn on Steam Input for PlayStation controllers under **Settings → Controller**.
+- **Older Xbox-only (XInput) games on Windows** see four controllers in total, and the ones plugged into the PC count. That limit is in Windows, not in Open Web Controller.
+- **Linux** has no cap: all eight phones are Xbox-style pads.
+
+On Windows, phones past the fourth Xbox slot become PlayStation-style pads automatically so they stay visible. Details and a worked example are in [Mixing PC controllers and phones](#mixing-pc-controllers-and-phones).
+
+Several phones can also share a slot (handy for handing a turn to someone else), but they drive the same gamepad.
 
 </details>
 
@@ -698,11 +760,18 @@ Ideas being considered, in no promised order. Votes and pull requests move thing
 
 - [ ] Custom layouts: move, resize and hide controls
 - [ ] Button remapping and per-game profiles
-- [ ] DualShock 4 emulation as an alternative to the Xbox 360 pad (ViGEm supports it)
 - [ ] Rumble on Linux through uinput force feedback
 - [ ] Gyro steering (tilt as left stick) for racing games
 - [ ] Packaged builds for Linux (AppImage or Flatpak)
 - [ ] macOS backend, if a workable virtual gamepad driver turns up
+
+### Backlog
+
+Planned but not started. Each has an issue under the [`backlog` label](https://github.com/ToTt0G/open-web-controller/issues?q=label%3Abacklog), where you can vote or pick one up.
+
+- [ ] Forward controllers paired to a phone or laptop: a Bluetooth pad connected to that device joins as a player through the browser Gamepad API
+- [ ] Keyboard player: join from a laptop or tablet browser and play on its keyboard
+- [ ] Keyboard and mouse output mode, for games without controller support. This is also the path to macOS
 
 Have another idea? [Request a feature](https://github.com/ToTt0G/open-web-controller/issues/new/choose).
 
@@ -727,7 +796,7 @@ Open Web Controller is made for couch gaming on your home Wi-Fi. Anyone on the s
 
 [MIT](LICENSE) © ToTt0G. Use it, change it, ship it.
 
-Open Web Controller is not affiliated with or endorsed by Microsoft. Xbox is a trademark of Microsoft Corporation. Virtual controllers on Windows are provided by the [ViGEmBus](https://github.com/nefarius/ViGEmBus) driver through [vgamepad](https://github.com/yannbouteiller/vgamepad).
+Open Web Controller is not affiliated with or endorsed by Microsoft or Sony. Xbox is a trademark of Microsoft Corporation. PlayStation and DualShock are trademarks of Sony Interactive Entertainment Inc. Virtual controllers on Windows are provided by the [ViGEmBus](https://github.com/nefarius/ViGEmBus) driver through [vgamepad](https://github.com/yannbouteiller/vgamepad).
 
 ---
 

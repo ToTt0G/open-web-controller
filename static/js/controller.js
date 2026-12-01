@@ -1090,7 +1090,10 @@
         chipDemo: $('#chip-demo'),
         chipShared: $('#chip-shared'),
         about: $('#about-text'),
+        slotBox: $('#slots'),
         slots: $$('#slots .slot'),
+        pcNote: $('#pc-note'),
+        padNote: $('#pad-note'),
         lost: $('#lost'),
         coach: $('#coach'),
         coachPlayer: $('#coach-player'),
@@ -1098,9 +1101,15 @@
         scrim: $('#scrim'),
     };
 
+    const SLOT_LIMIT = 8;      // the most slots any server offers (and the number of player colours)
+
     const game = {
         me: 0,                 // my slot, 0 until assigned
-        occupancy: { 1: 0, 2: 0, 3: 0, 4: 0 },
+        max: SLOT_LIMIT,       // slots this server offers (server_info / host_info: players_max)
+        pc: 0,                 // controllers plugged into the PC; they are numbered before the phones
+        padTypes: {},          // slot -> 'xbox' | 'ds4' | ... for the live pads (host_info)
+        myPad: '',             // my own pad type (controller_assigned), until host_info says otherwise
+        occupancy: {},
         haveStatus: false,
         conn: 'connecting',
         everConnected: false,
@@ -1133,7 +1142,33 @@
         ui.connDot.className = 'dot ' + dotClass;
         if (state !== 'online') { ui.latency.textContent = '— ms'; ui.latency.removeAttribute('data-q'); }
         ui.pill.setAttribute('aria-label',
-            (game.me ? `Player ${game.me}. ` : '') + (text ? text.replace('…', '') : 'Connected') + '. Open settings');
+            (game.me ? `Player ${shown(game.me)}. ` : '') + (text ? text.replace('…', '') : 'Connected') + '. Open settings');
+    }
+
+    /** The number people see. Controllers plugged into the PC come first, phones are counted after them. */
+    function shown(slot) {
+        return game.pc + slot;
+    }
+
+    /** One button per slot the server offers, in two rows (one row for four or fewer). */
+    function buildSlots() {
+        if (ui.slots.length !== game.max) {
+            const proto = ui.slots[0];
+            ui.slotBox.textContent = '';
+            ui.slots = [];
+            for (let n = 1; n <= game.max; n += 1) {
+                const el = proto.cloneNode(true);
+                el.dataset.slot = String(n);
+                ui.slotBox.appendChild(el);
+                ui.slots.push(el);
+            }
+        }
+        ui.slotBox.style.setProperty('--cols', String(game.max <= 4 ? game.max : Math.ceil(game.max / 2)));
+    }
+
+    function padTypeOf(slot) {
+        const t = game.padTypes[slot];
+        return typeof t === 'string' ? t : (slot === game.me ? game.myPad : '');
     }
 
     function renderSlots() {
@@ -1141,20 +1176,58 @@
             const n = Number(el.dataset.slot);
             const count = game.occupancy[n] || 0;
             const mine = n === game.me;
+            const ps = padTypeOf(n) === 'ds4';
             let label = 'Free';
             if (mine) label = count > 1 ? 'You, shared' : 'You';
             else if (count > 0) label = 'In use';
             el.setAttribute('aria-pressed', mine ? 'true' : 'false');
             el.classList.toggle('is-busy', count > 0 && !mine);
+            $('.slot-num', el).textContent = String(shown(n));
             $('.slot-state', el).textContent = label;
-            el.setAttribute('aria-label', `Player ${n}, ${label.toLowerCase()}`);
+            $('.slot-tag', el).hidden = !ps;
+            el.setAttribute('aria-label', `Player ${shown(n)}, ${label.toLowerCase()}${ps ? ', PlayStation-style pad' : ''}`);
         }
         const sharing = game.me && (game.occupancy[game.me] || 0) > 1;
         ui.chipShared.hidden = !sharing;
         if (sharing) {
             const others = game.occupancy[game.me] - 1;
-            ui.chipShared.textContent = `Sharing Player ${game.me} with ${others === 1 ? 'another phone' : others + ' other phones'}`;
+            ui.chipShared.textContent = `Sharing Player ${shown(game.me)} with ${others === 1 ? 'another phone' : others + ' other phones'}`;
         }
+        // Quiet lines, only when there is something to explain.
+        ui.pcNote.hidden = game.pc === 0;
+        if (game.pc > 0) {
+            ui.pcNote.textContent = game.pc === 1
+                ? 'Player 1 is the controller on the PC.'
+                : `Players 1 to ${game.pc} are the controllers on the PC.`;
+        }
+        ui.padNote.hidden = !(game.me && padTypeOf(game.me) === 'ds4');
+    }
+
+    /** Everything that shows my number: the pill, the coach title, the slot picker. */
+    function renderIdentity() {
+        if (game.me) {
+            ui.pillPlayer.textContent = 'P' + shown(game.me);
+            ui.coachPlayer.textContent = 'Player ' + shown(game.me);
+        }
+        setConn(game.conn);
+        renderSlots();
+    }
+
+    /** `server_info` and `host_info` (newer servers) both land here; every field is optional. */
+    function applyHostInfo(info) {
+        let layout = false;
+        const max = Math.floor(Number(info.players_max));
+        if (max >= 1 && max <= SLOT_LIMIT && max !== game.max) { game.max = max; layout = true; }
+        if (info.pc_controllers !== undefined) {
+            game.pc = clamp(Math.floor(Number(info.pc_controllers)) || 0, 0, 16);
+        }
+        if (info.pad_types && typeof info.pad_types === 'object') {
+            const types = {};
+            for (let n = 1; n <= game.max; n += 1) types[n] = info.pad_types[n] !== undefined ? info.pad_types[n] : info.pad_types[String(n)];
+            game.padTypes = types;
+        }
+        if (layout) buildSlots();
+        renderIdentity();
     }
 
     function renderAbout() {
@@ -1166,7 +1239,7 @@
     }
 
     function showSplash(n) {
-        ui.splashTitle.textContent = 'Player ' + n;
+        ui.splashTitle.textContent = 'Player ' + shown(n);
         ui.splash.classList.remove('is-open');
         void ui.splash.offsetWidth; // restart the animation
         ui.splash.classList.add('is-open');
@@ -1179,10 +1252,7 @@
         const changed = n !== game.me;
         game.me = n;
         root.dataset.player = String(n);
-        ui.pillPlayer.textContent = 'P' + n;
-        ui.coachPlayer.textContent = 'Player ' + n;
-        setConn(game.conn);
-        renderSlots();
+        renderIdentity();
         return changed;
     }
 
@@ -1330,23 +1400,23 @@
 
     let confirmSlot = 0;
     let confirmAt = 0;
-    for (const el of ui.slots) {
-        el.addEventListener('click', () => {
-            const n = Number(el.dataset.slot);
-            if (n === game.me) return;
-            if (!socket || !socket.connected) { toast('Not connected yet. Hang on a second.'); return; }
-            // Joining someone else's slot means two phones drive one controller: ask for a second tap.
-            if ((game.occupancy[n] || 0) > 0 && !(confirmSlot === n && now() - confirmAt < 3500)) {
-                confirmSlot = n;
-                confirmAt = now();
-                toast(`Player ${n} is taken. Tap again to share that controller.`, 3400);
-                return;
-            }
-            confirmSlot = 0;
-            releaseAll(false);
-            socket.emit('select_controller', { controller: n });
-        });
-    }
+    ui.slotBox.addEventListener('click', (e) => {
+        const el = e.target.closest('.slot');
+        if (!el) return;
+        const n = Number(el.dataset.slot);
+        if (n === game.me) return;
+        if (!socket || !socket.connected) { toast('Not connected yet. Hang on a second.'); return; }
+        // Joining someone else's slot means two phones drive one controller: ask for a second tap.
+        if ((game.occupancy[n] || 0) > 0 && !(confirmSlot === n && now() - confirmAt < 3500)) {
+            confirmSlot = n;
+            confirmAt = now();
+            toast(`Player ${shown(n)} is taken. Tap again to share that controller.`, 3400);
+            return;
+        }
+        confirmSlot = 0;
+        releaseAll(false);
+        socket.emit('select_controller', { controller: n });
+    });
 
     // Gyro availability
     if (!gyroSupported) {
@@ -1571,10 +1641,11 @@
     }
 
     function normaliseStatus(status) {
-        const out = { 1: 0, 2: 0, 3: 0, 4: 0 };
+        const out = {};
         if (!status || typeof status !== 'object') return out;
         const src = status.controllers && typeof status.controllers === 'object' ? status.controllers : status;
-        for (let n = 1; n <= 4; n += 1) {
+        for (let n = 1; n <= SLOT_LIMIT; n += 1) {
+            out[n] = 0;
             const v = src[n] !== undefined ? src[n] : src[String(n)];
             if (typeof v === 'number') out[n] = v;
             else if (typeof v === 'boolean') out[n] = v ? 1 : 0;
@@ -1625,21 +1696,29 @@
             if (typeof info.backend === 'string') game.backend = info.backend;
             if (typeof info.version === 'string') game.version = info.version;
             renderAbout();
+            applyHostInfo(info);
+        });
+
+        // Newer servers: slots on offer, controllers plugged into the PC, pad type per slot.
+        // Older servers never send it, and everything above keeps its defaults.
+        socket.on('host_info', (info) => {
+            if (info && typeof info === 'object') applyHostInfo(info);
         });
 
         socket.on('controller_assigned', (data) => {
             if (!data || typeof data !== 'object') return;
             const n = Number(data.controller);
             if (typeof data.backend === 'string') { game.backend = data.backend; renderAbout(); }
-            if (!(n >= 1 && n <= 4)) return;
+            if (!(n >= 1 && n <= SLOT_LIMIT)) return;
 
             if (data.success === false) {
-                toast(`Player ${n} isn't available right now. Pick another slot.`, 3600);
+                toast(`Player ${shown(n)} isn't available right now. Pick another slot.`, 3600);
                 renderSlots();
                 return;
             }
 
             const first = game.me === 0;
+            game.myPad = typeof data.pad_type === 'string' ? data.pad_type : '';
             const changed = setPlayer(n);
 
             // Remember it for the next handshake. Getting a previous slot back is the server's call
@@ -1656,7 +1735,7 @@
             }
             if (data.auto_assigned && (game.occupancy[n] || 0) > 1 && !game.announcedShare) {
                 game.announcedShare = true;
-                toast(`All four slots are taken, so you're sharing Player ${n}.`, 4200);
+                toast(`Every slot is taken, so you're sharing Player ${shown(n)}.`, 4200);
             }
         });
 
@@ -1768,6 +1847,7 @@
     if (typeof ResizeObserver === 'function') new ResizeObserver(fitScale).observe($('.stage'));
     else window.addEventListener('resize', fitScale);
     renderAbout();
+    buildSlots();
     renderSlots();
     setConn(socket ? 'connecting' : 'lost');
     syncRotateHint();

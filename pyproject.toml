@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "open-web-controller"
-version = "2.0.0"
+version = "2.1.0"
 description = "Turn any phone into a virtual Xbox controller for your PC - no app install, just scan a QR code. Couch co-op for up to 4 players."
 readme = "README.md"
 license = { text = "MIT" }

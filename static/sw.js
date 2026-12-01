@@ -8,7 +8,7 @@
  *
  * Bump CACHE_VERSION whenever a precached file changes.
  */
-const CACHE_VERSION = 'owc-v7';
+const CACHE_VERSION = 'owc-v8';
 
 const PRECACHE = [
     '/offline',

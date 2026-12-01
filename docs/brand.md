@@ -13,7 +13,7 @@ properties in `static/css/style.css`.
 
 - Primary: **Every phone is a controller.**
 - Secondary / call to action: **Scan. Sit. Play.**
-- One-liner: *Turn any phone into an Xbox-style gamepad for your PC. Up to four players, no app to install.*
+- One-liner: *Turn any phone into an Xbox-style gamepad for your PC. Up to eight players, no app to install.*
 
 ## Idea
 
@@ -32,6 +32,8 @@ which is the first usability rule of the controller.
 The **quadrant ring**: a ring cut into four arcs, one per player slot, like the light ring on a
 console pad. Top-left = P1, top-right = P2, bottom-left = P3, bottom-right = P4. In the app the
 arc for your slot is lit in your player colour and the others are dim. In the logo all four are lit.
+Slots 5–8 light the same quadrants again (P5 top-left … P8 bottom-right) in their own colours;
+the logo keeps the first four.
 
 - File: `static/icons/icon.svg` (app icon: ring on Ink 900, Volt centre dot).
 - Clear space: half the ring's diameter on every side. Minimum size 20 px.
@@ -65,14 +67,37 @@ OLED theme: background `#000000`, surfaces `#0A0C10`, everything else unchanged.
 Light theme: background `#EEF0F4`, surfaces `#FFFFFF`, text `#10131A`, borders `#D5DAE3`;
 Volt is replaced by `#4B6B00` when used as text.
 
-### Player colours (slot 1–4)
+### Player colours (slot 1–8)
 
-| Slot | Name | Hex | Ring quadrant |
-| --- | --- | --- | --- |
-| P1 | Azure | `#3B8BFF` | top-left |
-| P2 | Rose | `#FF4D8D` | top-right |
-| P3 | Teal | `#1FD6B4` | bottom-left |
-| P4 | Tangerine | `#FF9A2E` | bottom-right |
+| Slot | Name | Hex | Ring quadrant | Text on light |
+| --- | --- | --- | --- | --- |
+| P1 | Azure | `#3B8BFF` | top-left | `#244A83` |
+| P2 | Rose | `#FF4D8D` | top-right | `#7E2E4F` |
+| P3 | Teal | `#1FD6B4` | bottom-left | `#176D61` |
+| P4 | Tangerine | `#FF9A2E` | bottom-right | `#7E5123` |
+| P5 | Violet | `#9B7DFF` | top-left | `#504483` |
+| P6 | Lemon | `#FFE04A` | top-right | `#7E7130` |
+| P7 | Lime | `#7CD94A` | bottom-left | `#426E30` |
+| P8 | Orchid | `#EE7BF0` | bottom-right | `#76437C` |
+
+- 5–8 sit in the hue gaps of 1–4 at the same brightness and saturation, so the eight read as
+  one family. Every colour is at least 5.7:1 on Ink 900, and Ink 950 text on a filled tile is
+  at least 6:1.
+- Colour is never the only signal: a tile, badge or slot always carries its number too.
+- As **text** on the light theme a player colour is mixed 46% with `#10131A` (the "Text on
+  light" column, `--player-text-mix` in `tokens.css`), which keeps all eight above 4.5:1 on
+  white. Fills, borders and glows use the plain colour on every theme.
+- Lemon and Lime are player colours only. Volt stays the brand accent and is never a player.
+
+### Numbering and marks
+
+- Controllers plugged into the PC come first; phones are numbered after them (three PC
+  controllers: the first phone is Player 4). A phone keeps the colour of its own slot, so the
+  first phone is always Azure whatever its number.
+- A PC controller is a quiet graphite tile (Ink 800, Fog 400 number) with a small `PC` mark. It
+  has no colour and no actions.
+- A slot whose pad is PlayStation-style carries a small `PS` mark in the same place. Marks are
+  Figtree 700, uppercase, +0.1em, at 75% opacity. No icons, no logos.
 
 ### Face buttons (legend colour on a dark cap, Xbox convention)
 
@@ -135,7 +160,8 @@ Clear, warm, short. Talk like a friend handing you a controller.
 ## For the video and social card
 
 - Background Ink 900, wordmark in Snow, one Volt element per frame at most.
-- Introduce players in slot order with their colours (Azure, Rose, Teal, Tangerine); the ring
-  filling quadrant by quadrant is the recurring motif. In the lobby each player is a rounded
-  square tile holding only its number: outlined when empty, filled with the player colour when in.
+- Introduce players in slot order with their colours (Azure, Rose, Teal, Tangerine, then Violet,
+  Lemon, Lime, Orchid); the ring filling quadrant by quadrant is the recurring motif. In the
+  lobby each player is a rounded square tile holding only its number, in two rows of four:
+  outlined when empty, filled with the player colour when in.
 - End card: quadrant ring, wordmark, "Every phone is a controller.", repo URL in JetBrains Mono.

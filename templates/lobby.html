@@ -8,10 +8,12 @@
 {% set tls = tls_mode | default('selfsigned' if join.startswith('https') else 'http', true) %}
 {% set own_cert = tls in ['selfsigned', 'custom', 'mkcert'] %}
 {% set setup_link = join ~ '/setup' %}
+{% set pmax = players_max | default(8, true) | int %}
+{% if pmax < 1 or pmax > 8 %}{% set pmax = 8 %}{% endif %}
 
 <head>
     {% set page_title = 'Lobby · Open Web Controller' %}
-    {% set page_desc = 'Scan the code with your phone to join. Up to four players, no app to install.' %}
+    {% set page_desc = 'Scan the code with your phone to join. Up to eight players, no app to install.' %}
     {% include '_head.html' %}
     <link rel="stylesheet" href="/static/css/lobby.css">
 </head>
@@ -47,12 +49,16 @@
                 <p class="alt">Security warning on your phone? Tap Advanced, then Proceed.</p>
                 {% endif %}
 
-                <ol class="players" aria-label="Players">
-                    {% for i in range(1, 5) %}
-                    <li class="player" id="player-{{ i }}" data-slot="{{ i }}" aria-label="Player {{ i }}, waiting">
+                {#- lobby.js rebuilds this list when the server reports a different number of slots
+                    or controllers plugged into the PC (those come first, as quiet "PC" tiles). -#}
+                <ol class="players" id="players" aria-label="Players" data-max="{{ pmax }}"
+                    style="--cols: {{ pmax if pmax <= 4 else ((pmax + 1) // 2) }}">
+                    {% for i in range(1, pmax + 1) %}
+                    <li class="player" data-slot="{{ i }}" aria-label="Player {{ i }}, waiting">
                         <span class="player-glow" aria-hidden="true"></span>
                         <b aria-hidden="true">{{ i }}</b>
                         <span class="player-shared" data-role="shared" aria-hidden="true" hidden></span>
+                        <span class="player-tag" data-role="tag" aria-hidden="true" hidden>PS</span>
                     </li>
                     {% endfor %}
                 </ol>

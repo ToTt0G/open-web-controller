@@ -206,11 +206,12 @@
                 <section class="group" aria-labelledby="g-player">
                     <span class="eyebrow" id="g-player">Player</span>
                     <div class="slots" id="slots">
-                        <button type="button" class="slot" data-slot="1" aria-pressed="false"><span class="slot-num">1</span><span class="slot-state">Free</span></button>
-                        <button type="button" class="slot" data-slot="2" aria-pressed="false"><span class="slot-num">2</span><span class="slot-state">Free</span></button>
-                        <button type="button" class="slot" data-slot="3" aria-pressed="false"><span class="slot-num">3</span><span class="slot-state">Free</span></button>
-                        <button type="button" class="slot" data-slot="4" aria-pressed="false"><span class="slot-num">4</span><span class="slot-state">Free</span></button>
+                        {%- for i in range(1, 9) %}
+                        <button type="button" class="slot" data-slot="{{ i }}" aria-pressed="false"><span class="slot-num">{{ i }}</span><span class="slot-state">Free</span><span class="slot-tag" aria-hidden="true" hidden>PS</span></button>
+                        {%- endfor %}
                     </div>
+                    <p class="slots-note" id="pc-note" hidden></p>
+                    <p class="slots-note" id="pad-note" hidden>Your pad is PlayStation-style. Steam and most modern games see it; older Xbox-only games see at most 4 controllers.</p>
                 </section>
 
                 <section class="group" aria-labelledby="g-layout">
